@@ -1,6 +1,11 @@
 # Báo cáo 1 — Giới thiệu phần mềm tự động hóa công việc trên Windows
 
-**Tên làm việc** *Trợ lý tự động hóa máy tính*. Tên chính thức và tên viết tắt đang chờ quyết định.  
+**Tên làm việc** *phần mềm tự động hóa công việc trên Windows* 
+
+**Tên Tiếng Anh** *Software for Automating Tasks on Windows*
+
+**Tên viết tắt** *SATW*
+
 **Căn cứ** Tài liệu dự án cập nhật ngày 10/12/2026.  
 **Trạng thái** Báo cáo ở bước xác định yêu cầu và chuẩn bị kiểm chứng kỹ thuật.
 
