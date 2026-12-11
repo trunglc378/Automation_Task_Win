@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1537 1773" role="img">
+<title>Sơ đồ Trình tự — Tương tác xử lý, đối chiếu &amp; phục hồi</title>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#5A626E"/></marker>
+<marker id="arrow_open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#5A626E" stroke-width="1.5"/></marker>
+<marker id="diamond_filled" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto"><path d="M1 5 L7 1 L13 5 L7 9 Z" fill="#5A626E" stroke="#5A626E"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="24" y="39" text-anchor="start" font-size="20" font-weight="700" fill="#1B1F24">Sơ đồ Trình tự — Tương tác xử lý, đối chiếu &amp; phục hồi (FR-10..20, BR-02..08)</text>
+<circle cx="100.8" cy="74" r="10" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<line x1="100.8" y1="84" x2="100.8" y2="108" stroke="#9DB8F2" stroke-width="1.5"/>
+<line x1="86.8" y1="94" x2="114.8" y2="94" stroke="#9DB8F2" stroke-width="1.5"/>
+<line x1="100.8" y1="108" x2="88.8" y2="124" stroke="#9DB8F2" stroke-width="1.5"/>
+<line x1="100.8" y1="108" x2="112.8" y2="124" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="100.8" y="142" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">Người dùng</text>
+<line x1="100.8" y1="150" x2="100.8" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="317.11" y="60" width="100" height="44" rx="6" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="367.11" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">UI WPF</text>
+<line x1="367.11" y1="104" x2="367.11" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="567.48" y="60" width="168" height="44" rx="6" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="651.48" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">Bộ thực thi Workflow</text>
+<line x1="651.48" y1="104" x2="651.48" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="869.75" y="60" width="120.57" height="44" rx="6" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="930.035" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">OCR / Tài liệu</text>
+<line x1="930.035" y1="104" x2="930.035" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="1030.31" y="60" width="129.11" height="44" rx="6" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="1094.865" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">Ứng dụng đích</text>
+<line x1="1094.865" y1="104" x2="1094.865" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="1199.42" y="60" width="129.12" height="44" rx="6" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="1263.98" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">SQLite Nhật ký</text>
+<line x1="1263.98" y1="104" x2="1263.98" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="1368.54" y="60" width="100" height="44" rx="6" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="1418.54" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="#1B1F24">AI Online</text>
+<line x1="1418.54" y1="104" x2="1418.54" y2="1718" stroke="#8A94A6" stroke-dasharray="5 4"/>
+<rect x="42" y="301" width="966.31" height="346" fill="none" stroke="#B8C0CC" stroke-width="1.5"/>
+<path d="M 42 301 L 94 301 L 94 317 L 84 325 L 42 325 Z" fill="#F2F4F7" stroke="#B8C0CC"/>
+<text x="66" y="317" text-anchor="middle" font-size="12" font-weight="700" fill="#1B1F24">opt</text>
+<text x="104" y="316" text-anchor="start" font-size="13" fill="#1B1F24">[Nguồn là PDF scan / ảnh (FR-10..12)]</text>
+<rect x="52" y="427" width="691.48" height="200" fill="none" stroke="#B8C0CC" stroke-width="1.5"/>
+<path d="M 52 427 L 104 427 L 104 443 L 94 451 L 52 451 Z" fill="#F2F4F7" stroke="#B8C0CC"/>
+<text x="76" y="443" text-anchor="middle" font-size="12" font-weight="700" fill="#1B1F24">alt</text>
+<text x="114" y="442" text-anchor="start" font-size="13" fill="#1B1F24">[Trường sai quy tắc (BR-07)]</text>
+<rect x="42" y="671" width="1444.54" height="417" fill="none" stroke="#B8C0CC" stroke-width="1.5"/>
+<path d="M 42 671 L 94 671 L 94 687 L 84 695 L 42 695 Z" fill="#F2F4F7" stroke="#B8C0CC"/>
+<text x="66" y="687" text-anchor="middle" font-size="12" font-weight="700" fill="#1B1F24">opt</text>
+<text x="104" y="686" text-anchor="start" font-size="13" fill="#1B1F24">[Yêu cầu AI Online khi bật công tắc (FR-19..20)]</text>
+<rect x="309.11" y="836" width="1167.43" height="232" fill="none" stroke="#B8C0CC" stroke-width="1.5"/>
+<path d="M 309.11 836 L 361.11 836 L 361.11 852 L 351.11 860 L 309.11 860 Z" fill="#F2F4F7" stroke="#B8C0CC"/>
+<text x="333.11" y="852" text-anchor="middle" font-size="12" font-weight="700" fill="#1B1F24">alt</text>
+<text x="371.11" y="851" text-anchor="start" font-size="13" fill="#1B1F24">[Tắt online hoặc mất mạng (Mục I.8)]</text>
+<line x1="309.11" y1="999" x2="1476.54" y2="999" stroke="#B8C0CC" stroke-width="1"/>
+<text x="321.11" y="1015" text-anchor="start" font-size="13" fill="#1B1F24">[Trả kế hoạch hợp lệ]</text>
+<rect x="52" y="1229" width="1284.54" height="459" fill="none" stroke="#B8C0CC" stroke-width="1.5"/>
+<path d="M 52 1229 L 104 1229 L 104 1245 L 94 1253 L 52 1253 Z" fill="#F2F4F7" stroke="#B8C0CC"/>
+<text x="76" y="1245" text-anchor="middle" font-size="12" font-weight="700" fill="#1B1F24">alt</text>
+<text x="114" y="1244" text-anchor="start" font-size="13" fill="#1B1F24">[Đã lưu hợp lệ (BR-04)]</text>
+<line x1="52" y1="1353" x2="1336.54" y2="1353" stroke="#B8C0CC" stroke-width="1"/>
+<text x="64" y="1369" text-anchor="start" font-size="13" fill="#1B1F24">[Chưa lưu (BR-05)]</text>
+<line x1="52" y1="1424" x2="1336.54" y2="1424" stroke="#B8C0CC" stroke-width="1"/>
+<text x="64" y="1440" text-anchor="start" font-size="13" fill="#1B1F24">[Chưa rõ kết quả / Gián đoạn (BR-06, BR-08)]</text>
+<line x1="100.8" y1="195" x2="367.11" y2="195" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="233.955" y="189" text-anchor="middle" font-size="12" fill="#1B1F24">1. Chọn quy trình &amp; dữ liệu nguồn</text>
+<line x1="367.11" y1="234" x2="651.48" y2="234" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="509.295" y="228" text-anchor="middle" font-size="12" fill="#1B1F24">2. Khởi chạy phiên (chế độ Offline/Online)</text>
+<line x1="651.48" y1="273" x2="1263.98" y2="273" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="957.73" y="267" text-anchor="middle" font-size="12" fill="#1B1F24">3. Tạo Phiên chạy &amp; ghi trạng thái Đang chạy</text>
+<line x1="651.48" y1="360" x2="930.035" y2="360" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="790.7575" y="354" text-anchor="middle" font-size="12" fill="#1B1F24">4. Trích lớp chữ / OCR local &amp; trích trường</text>
+<line x1="930.035" y1="399" x2="651.48" y2="399" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="790.7575" y="393" text-anchor="middle" font-size="12" fill="#1B1F24">5. Trả trường kèm trang &amp; vùng nguồn</text>
+<line x1="651.48" y1="486" x2="367.11" y2="486" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="509.295" y="480" text-anchor="middle" font-size="12" fill="#1B1F24">6. Mở vùng nguồn &amp; đánh dấu trường lỗi</text>
+<line x1="367.11" y1="525" x2="100.8" y2="525" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="233.955" y="519" text-anchor="middle" font-size="12" fill="#1B1F24">7. Hiển thị trang/vùng nguồn để soát</text>
+<line x1="100.8" y1="564" x2="367.11" y2="564" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="233.955" y="558" text-anchor="middle" font-size="12" fill="#1B1F24">8. Sửa &amp; xác nhận giá trị hợp lệ</text>
+<line x1="367.11" y1="603" x2="651.48" y2="603" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="509.295" y="597" text-anchor="middle" font-size="12" fill="#1B1F24">9. Chuyển trường đã duyệt</text>
+<line x1="100.8" y1="730" x2="367.11" y2="730" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="233.955" y="724" text-anchor="middle" font-size="12" fill="#1B1F24">10. Nhập yêu cầu tự nhiên</text>
+<line x1="367.11" y1="769" x2="651.48" y2="769" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="509.295" y="763" text-anchor="middle" font-size="12" fill="#1B1F24">11. Kiểm tra công tắc &amp; quyền gửi/thực thi</text>
+<line x1="651.48" y1="808" x2="1418.54" y2="808" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1035.01" y="802" text-anchor="middle" font-size="12" fill="#1B1F24">12. Gửi ngữ cảnh được phép (HTTPS)</text>
+<line x1="651.48" y1="895" x2="1418.54" y2="895" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1035.01" y="889" text-anchor="middle" font-size="12" fill="#1B1F24">13. Hủy kết nối nếu có thể &amp; chặn mới</text>
+<line x1="651.48" y1="934" x2="1263.98" y2="934" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="957.73" y="928" text-anchor="middle" font-size="12" fill="#1B1F24">14. Lưu trạng thái Tạm dừng / Chờ đối chiếu</text>
+<line x1="651.48" y1="973" x2="367.11" y2="973" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="509.295" y="967" text-anchor="middle" font-size="12" fill="#1B1F24">15. Báo tắt online, giữ tiến độ an toàn</text>
+<line x1="1418.54" y1="1044" x2="651.48" y2="1044" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="1035.01" y="1038" text-anchor="middle" font-size="12" fill="#1B1F24">16. Đề xuất bước qua bộ thực thi chung</text>
+<line x1="651.48" y1="1123" x2="1094.865" y2="1123" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="873.1725" y="1117" text-anchor="middle" font-size="12" fill="#1B1F24">17. Kiểm tra cửa sổ &amp; mục tiêu (BR-02)</text>
+<line x1="651.48" y1="1162" x2="1094.865" y2="1162" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="873.1725" y="1156" text-anchor="middle" font-size="12" fill="#1B1F24">18. Phát thao tác &amp; chờ theo trạng thái (BR-03)</text>
+<line x1="1094.865" y1="1201" x2="651.48" y2="1201" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="873.1725" y="1195" text-anchor="middle" font-size="12" fill="#1B1F24">19. Phản hồi kết quả tại đích</text>
+<line x1="651.48" y1="1288" x2="1263.98" y2="1288" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="957.73" y="1282" text-anchor="middle" font-size="12" fill="#1B1F24">20. Ghi xác nhận bản ghi (không bí mật)</text>
+<line x1="651.48" y1="1327" x2="367.11" y2="1327" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="509.295" y="1321" text-anchor="middle" font-size="12" fill="#1B1F24">21. Cập nhật tiến độ hoàn thành</text>
+<line x1="651.48" y1="1398" x2="1263.98" y2="1398" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="957.73" y="1392" text-anchor="middle" font-size="12" fill="#1B1F24">22. Tăng bộ đếm thử lại hoặc chuyển nhánh lỗi</text>
+<line x1="651.48" y1="1469" x2="1263.98" y2="1469" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="957.73" y="1463" text-anchor="middle" font-size="12" fill="#1B1F24">23. Lưu bằng chứng trạng thái Chờ đối chiếu</text>
+<line x1="651.48" y1="1508" x2="367.11" y2="1508" stroke="#5A626E" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<text x="509.295" y="1502" text-anchor="middle" font-size="12" fill="#1B1F24">24. Tạm dừng yêu cầu tiếp quản &amp; đối chiếu</text>
+<line x1="100.8" y1="1547" x2="1094.865" y2="1547" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="597.8325" y="1541" text-anchor="middle" font-size="12" fill="#1B1F24">25. Kiểm tra / chỉnh sửa thủ công tại đích</text>
+<line x1="100.8" y1="1586" x2="367.11" y2="1586" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="233.955" y="1580" text-anchor="middle" font-size="12" fill="#1B1F24">26. Xác nhận kết quả đối chiếu &amp; tiếp tục</text>
+<line x1="367.11" y1="1625" x2="651.48" y2="1625" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="509.295" y="1619" text-anchor="middle" font-size="12" fill="#1B1F24">27. Kiểm lại cửa sổ, dữ liệu &amp; vị trí bước</text>
+<line x1="651.48" y1="1664" x2="1263.98" y2="1664" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="957.73" y="1658" text-anchor="middle" font-size="12" fill="#1B1F24">28. Cập nhật trạng thái đã đối chiếu</text>
+</g></svg>

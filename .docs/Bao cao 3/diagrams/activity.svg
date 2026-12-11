@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2190 774" role="img">
+<title>Sơ đồ Hoạt động — OCR, Đối chiếu, Tiếp quản &amp; Online</title>
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#5A626E"/></marker>
+<marker id="arrow_open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M1 1 L9 5 L1 9" fill="none" stroke="#5A626E" stroke-width="1.5"/></marker>
+<marker id="diamond_filled" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto"><path d="M1 5 L7 1 L13 5 L7 9 Z" fill="#5A626E" stroke="#5A626E"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="640" y="26" text-anchor="middle" font-size="18" font-weight="700" fill="#1B1F24">Sơ đồ Hoạt động — Thực thi OCR, Đối chiếu, Tiếp quản &amp; Kiểm soát Online</text>
+<rect x="0" y="76" width="2140" height="160" rx="4" fill="#F7F8FA" stroke="#D5DAE1" stroke-width="1.5"/>
+<line x1="110" y1="76" x2="110" y2="236" stroke="#D5DAE1" stroke-width="1"/>
+<text x="55" y="161" text-anchor="middle" font-size="13" font-weight="700" fill="#1B1F24">Người vận hành</text>
+<rect x="120" y="126" width="140" height="60" rx="22" fill="#E7F6EC" stroke="#8BCB9F" stroke-width="1.5"/>
+<text x="190" y="152" text-anchor="middle" font-size="13" fill="#1B1F24">Bắt đầu</text>
+<text x="190" y="168" text-anchor="middle" font-size="11" fill="#1B1F24">Nạp quy trình &amp; dữ liệu</text>
+<rect x="660" y="126" width="140" height="60" rx="8" fill="#FFF0E5" stroke="#F0B48A" stroke-width="1.5"/>
+<text x="730" y="152" text-anchor="middle" font-size="13" fill="#1B1F24">Soát vùng nguồn &amp; sửa</text>
+<text x="730" y="168" text-anchor="middle" font-size="11" fill="#1B1F24">FR-11, BR-07</text>
+<rect x="1200" y="126" width="140" height="60" rx="8" fill="#FFF0E5" stroke="#F0B48A" stroke-width="1.5"/>
+<text x="1270" y="152" text-anchor="middle" font-size="13" fill="#1B1F24">Tạm dừng &amp; tiếp quản</text>
+<text x="1270" y="168" text-anchor="middle" font-size="11" fill="#1B1F24">FR-15 thao tác tay</text>
+<polygon points="1452.5,116 1525,156 1452.5,196 1380,156" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="1452.5" y="160" text-anchor="middle" font-size="13" fill="#1B1F24">Kiểm lại vị trí đạt?</text>
+<rect x="1560" y="126" width="140" height="60" rx="8" fill="#FFF0E5" stroke="#F0B48A" stroke-width="1.5"/>
+<text x="1630" y="152" text-anchor="middle" font-size="13" fill="#1B1F24">Đối chiếu bản ghi tại đích</text>
+<text x="1630" y="168" text-anchor="middle" font-size="11" fill="#1B1F24">BR-06 tránh ghi trùng</text>
+<rect x="1740" y="126" width="140" height="60" rx="22" fill="#E7F6EC" stroke="#8BCB9F" stroke-width="1.5"/>
+<text x="1810" y="152" text-anchor="middle" font-size="13" fill="#1B1F24">Kết thúc phiên</text>
+<text x="1810" y="168" text-anchor="middle" font-size="11" fill="#1B1F24">Báo cáo kết quả</text>
+<rect x="0" y="236" width="2140" height="160" rx="4" fill="#F3FAF5" stroke="#D5DAE1" stroke-width="1.5"/>
+<line x1="110" y1="236" x2="110" y2="396" stroke="#D5DAE1" stroke-width="1"/>
+<text x="55" y="321" text-anchor="middle" font-size="13" font-weight="700" fill="#1B1F24">Tài liệu / OCR Local</text>
+<rect x="480" y="286" width="145" height="60" rx="8" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="552.5" y="312" text-anchor="middle" font-size="13" fill="#1B1F24">Đọc lớp chữ / OCR local</text>
+<text x="552.5" y="328" text-anchor="middle" font-size="11" fill="#1B1F24">FR-10, FR-12 giữ trang/vùng</text>
+<polygon points="730,276 800,316 730,356 660,316" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="730" y="320" text-anchor="middle" font-size="13" fill="#1B1F24">Trường đạt quy tắc?</text>
+<rect x="0" y="396" width="2140" height="160" rx="4" fill="#F6F9FF" stroke="#D5DAE1" stroke-width="1.5"/>
+<line x1="110" y1="396" x2="110" y2="556" stroke="#D5DAE1" stroke-width="1"/>
+<text x="55" y="481" text-anchor="middle" font-size="13" font-weight="700" fill="#1B1F24">Bộ thực thi Workflow</text>
+<polygon points="370,436 440,476 370,516 300,476" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="370" y="480" text-anchor="middle" font-size="13" fill="#1B1F24">Nguồn PDF / ảnh?</text>
+<polygon points="910,436 980,476 910,516 840,476" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="910" y="480" text-anchor="middle" font-size="13" fill="#1B1F24">Dùng bước Online?</text>
+<rect x="1020" y="446" width="145" height="60" rx="8" fill="#FDECEC" stroke="#EBA3A3" stroke-width="1.5"/>
+<text x="1092.5" y="472" text-anchor="middle" font-size="13" fill="#1B1F24">Chặn gửi mới &amp; tạm dừng</text>
+<text x="1092.5" y="488" text-anchor="middle" font-size="11" fill="#1B1F24">Mục I.8 hủy nếu có thể</text>
+<polygon points="1272.5,436 1345,476 1272.5,516 1200,476" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="1272.5" y="480" text-anchor="middle" font-size="13" fill="#1B1F24">Đúng cửa sổ &amp; mục tiêu?</text>
+<polygon points="1630,436 1700,476 1630,516 1560,476" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="1630" y="480" text-anchor="middle" font-size="13" fill="#1B1F24">Kết quả ghi tại đích?</text>
+<rect x="1740" y="446" width="140" height="60" rx="8" fill="#E7F6EC" stroke="#8BCB9F" stroke-width="1.5"/>
+<text x="1810" y="472" text-anchor="middle" font-size="13" fill="#1B1F24">Xác nhận &amp; qua bản ghi</text>
+<text x="1810" y="488" text-anchor="middle" font-size="11" fill="#1B1F24">FR-16 lưu SQLite</text>
+<rect x="0" y="556" width="2140" height="160" rx="4" fill="#FFF7F2" stroke="#D5DAE1" stroke-width="1.5"/>
+<line x1="110" y1="556" x2="110" y2="716" stroke="#D5DAE1" stroke-width="1"/>
+<text x="55" y="641" text-anchor="middle" font-size="13" font-weight="700" fill="#1B1F24">Online &amp; Ứng dụng đích</text>
+<rect x="840" y="606" width="145" height="60" rx="8" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="912.5" y="632" text-anchor="middle" font-size="13" fill="#1B1F24">Gọi AI / Connector (HTTPS)</text>
+<text x="912.5" y="648" text-anchor="middle" font-size="11" fill="#1B1F24">FR-19/20 xét quyền riêng</text>
+<polygon points="1092.5,596 1165,636 1092.5,676 1020,636" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="1092.5" y="640" text-anchor="middle" font-size="13" fill="#1B1F24">Tắt online / mất mạng?</text>
+<rect x="1380" y="606" width="145" height="60" rx="8" fill="#EEF4FF" stroke="#9DB8F2" stroke-width="1.5"/>
+<text x="1452.5" y="632" text-anchor="middle" font-size="13" fill="#1B1F24">Phát thao tác &amp; kiểm đích</text>
+<text x="1452.5" y="648" text-anchor="middle" font-size="11" fill="#1B1F24">FR-04..06, BR-03, BR-04</text>
+<polygon points="1810,596 1880,636 1810,676 1740,636" fill="#FFF6E0" stroke="#E8C36A" stroke-width="1.5"/>
+<text x="1810" y="640" text-anchor="middle" font-size="13" fill="#1B1F24">Còn lượt thử lại?</text>
+<rect x="1920" y="606" width="145" height="60" rx="8" fill="#FDECEC" stroke="#EBA3A3" stroke-width="1.5"/>
+<text x="1992.5" y="632" text-anchor="middle" font-size="13" fill="#1B1F24">Nhánh lỗi / Dừng</text>
+<text x="1992.5" y="648" text-anchor="middle" font-size="11" fill="#1B1F24">BR-05, BR-09 hiện thay đổi</text>
+<path d="M 190 186 L 190 476 L 300 476" fill="none" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M 370 436 L 370 316 L 480 316" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="347" y="359" width="46" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="370" y="371" text-anchor="middle" font-size="11" fill="#1E7F3E">Có</text>
+<line x1="440" y1="476" x2="840" y2="476" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="579" y="460" width="122" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="640" y="472" text-anchor="middle" font-size="11" fill="#5A626E">Không (Excel/CSV)</text>
+<line x1="625" y1="316" x2="660" y2="316" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M 685 296 L 685 186" fill="none" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="640" y="224" width="90" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="685" y="236" text-anchor="middle" font-size="11" fill="#C9302C">Chưa (BR-07)</text>
+<path d="M 775 186 L 775 296" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="743" y="224" width="64" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="775" y="236" text-anchor="middle" font-size="11" fill="#1E7F3E">Sửa xong</text>
+<path d="M 800 316 L 910 316 L 910 436" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="887" y="359" width="46" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="910" y="371" text-anchor="middle" font-size="11" fill="#1E7F3E">Đạt</text>
+<line x1="910" y1="516" x2="912.5" y2="606" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="859.75" y="545" width="103" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="911.25" y="557" text-anchor="middle" font-size="11" fill="#1E7F3E">Bật &amp; có quyền</text>
+<path d="M 980 476 L 980 538 L 1245 538 L 1245 516" fill="none" stroke="#5A626E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1083.5" y="521" width="58" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1112.5" y="533" text-anchor="middle" font-size="11" fill="#5A626E">Offline</text>
+<line x1="985" y1="636" x2="1020" y2="636" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="1092.5" y1="596" x2="1092.5" y2="506" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1069.5" y="535" width="46" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1092.5" y="547" text-anchor="middle" font-size="11" fill="#C9302C">Có</text>
+<path d="M 1165 636 L 1272 636 L 1272 516" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1249" y="559" width="46" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1272" y="571" text-anchor="middle" font-size="11" fill="#1E7F3E">Không</text>
+<path d="M 1165 476 L 1182 476 L 1182 54 L 1810 54 L 1810 126" fill="none" stroke="#C9302C" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+<rect x="1376" y="37" width="240" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1496" y="49" text-anchor="middle" font-size="11" fill="#C9302C">Giữ tiến độ / Chờ bật lại (Mục I.8)</text>
+<line x1="1272.5" y1="436" x2="1270" y2="186" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1236.25" y="295" width="70" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1271.25" y="307" text-anchor="middle" font-size="11" fill="#C9302C">Sai / Mất</text>
+<line x1="1340" y1="156" x2="1380" y2="156" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M 1452 116 L 1452 92 L 1270 92 L 1270 126" fill="none" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1303" y="75" width="116" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1361" y="87" text-anchor="middle" font-size="11" fill="#C9302C">Sai lệch (BR-08)</text>
+<line x1="1452.5" y1="196" x2="1452.5" y2="606" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1427" y="385" width="51" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1452.5" y="397" text-anchor="middle" font-size="11" fill="#1E7F3E">Hợp lệ</text>
+<path d="M 1345 476 L 1362 476 L 1362 636 L 1380 636" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1339" y="539" width="46" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1362" y="551" text-anchor="middle" font-size="11" fill="#1E7F3E">Đúng</text>
+<path d="M 1525 636 L 1542 636 L 1542 476 L 1560 476" fill="none" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="1700" y1="476" x2="1740" y2="476" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1694.5" y="460" width="51" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1720" y="472" text-anchor="middle" font-size="11" fill="#1E7F3E">Đã lưu</text>
+<path d="M 1585 456 L 1585 186" fill="none" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1530" y="304" width="110" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1585" y="316" text-anchor="middle" font-size="11" fill="#C9302C">Chưa rõ (BR-06)</text>
+<path d="M 1675 186 L 1675 456" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1627" y="304" width="96" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1675" y="316" text-anchor="middle" font-size="11" fill="#1E7F3E">Có bằng chứng</text>
+<path d="M 1630 516 L 1630 636 L 1740 636" fill="none" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1598" y="559" width="64" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1630" y="571" text-anchor="middle" font-size="11" fill="#C9302C">Chưa lưu</text>
+<path d="M 1810 676 L 1810 734 L 1300 734 L 1300 516" fill="none" stroke="#1E7F3E" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1497" y="717" width="116" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1555" y="729" text-anchor="middle" font-size="11" fill="#1E7F3E">Còn lượt (BR-05)</text>
+<line x1="1880" y1="636" x2="1920" y2="636" stroke="#C9302C" stroke-width="1.5" marker-end="url(#arrow)"/>
+<rect x="1868" y="620" width="64" height="16" fill="#FFFFFF" opacity="0.92"/>
+<text x="1900" y="632" text-anchor="middle" font-size="11" fill="#C9302C">Hết lượt</text>
+<line x1="1810" y1="446" x2="1810" y2="186" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+<path d="M 1992 606 L 1992 156 L 1880 156" fill="none" stroke="#8A94A6" stroke-width="1.5" marker-end="url(#arrow)"/>
+</g></svg>
