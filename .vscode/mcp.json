@@ -1,0 +1,20 @@
+{
+  "servers": {
+    "drawio-hosted": {
+      "type": "http",
+      "url": "https://mcp.draw.io/mcp"
+    },
+    "drawio-browser": {
+      "type": "stdio",
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "@drawio/mcp"
+      ]
+    },
+    "drawio-local": {
+      "type": "http",
+      "url": "http://127.0.0.1:3001/mcp"
+    }
+  }
+}
