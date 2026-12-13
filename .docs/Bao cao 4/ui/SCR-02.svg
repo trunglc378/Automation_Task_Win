@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 630" font-family="Segoe UI,Arial,sans-serif"><title>Thiết kế</title>
+<rect x="0" y="0" width="1080" height="630" fill="#F2F6F9" rx="0"/>
+<rect x="0" y="0" width="204" height="630" fill="#142D44" rx="0"/>
+<text x="23" y="49" font-size="23" font-weight="600" fill="#FFFFFF">Tự động hóa</text>
+<text x="24" y="75" font-size="13" font-weight="600" fill="#9DD8CF">WINDOWS</text>
+<text x="26" y="136" font-size="16" font-weight="400" fill="#FFFFFF">Công việc</text>
+<rect x="12" y="166" width="180" height="43" fill="#006C65" rx="6"/>
+<text x="26" y="192" font-size="16" font-weight="600" fill="#FFFFFF">Thiết kế</text>
+<text x="26" y="248" font-size="16" font-weight="400" fill="#FFFFFF">Quan sát</text>
+<text x="26" y="304" font-size="16" font-weight="400" fill="#FFFFFF">Điều khiển</text>
+<text x="26" y="360" font-size="16" font-weight="400" fill="#FFFFFF">Kết quả</text>
+<text x="26" y="416" font-size="16" font-weight="400" fill="#FFFFFF">Trợ lý online</text>
+<text x="22" y="592" font-size="14" font-weight="400" fill="#C3D4E1">Máy trạm 01</text>
+<text x="236" y="51" font-size="28" font-weight="600" fill="#142D44">Thiết kế</text>
+<rect x="868" y="20" width="177" height="38" fill="#D9E3EB" rx="6"/>
+<text x="883" y="44" font-size="15" font-weight="600" fill="#006C65">Chế độ offline</text>
+<rect x="236" y="79" width="810" height="1" fill="#D9E3EB" rx="0"/>
+<text x="236" y="128" font-size="21" font-weight="600" fill="#142D44">Nhập hồ sơ từ PDF</text>
+<rect x="729" y="101" width="149" height="40" fill="#D9E3EB" rx="6"/>
+<text x="743" y="125" font-size="15" font-weight="600" fill="#142D44">Ghi thao tác</text>
+<rect x="892" y="101" width="154" height="40" fill="#006C65" rx="6"/>
+<text x="906" y="125" font-size="15" font-weight="600" fill="#FFFFFF">Lưu quy trình</text>
+<rect x="236" y="175" width="374" height="58" fill="#FFFFFF" rx="6"/>
+<text x="255" y="207" font-size="16" font-weight="600" fill="#142D44">1.  Đọc tệp từ thư mục</text>
+<rect x="236" y="241" width="374" height="58" fill="#FFFFFF" rx="6"/>
+<text x="255" y="273" font-size="16" font-weight="600" fill="#142D44">2.  Trích trường theo mẫu</text>
+<rect x="236" y="307" width="374" height="58" fill="#E1F5EF" rx="6"/>
+<text x="255" y="339" font-size="16" font-weight="600" fill="#006C65">3.  Kiểm tra cửa sổ đích</text>
+<rect x="236" y="373" width="374" height="58" fill="#FFFFFF" rx="6"/>
+<text x="255" y="405" font-size="16" font-weight="600" fill="#142D44">4.  Nhập trường đã xác nhận</text>
+<rect x="236" y="439" width="374" height="58" fill="#FFFFFF" rx="6"/>
+<text x="255" y="471" font-size="16" font-weight="600" fill="#142D44">5.  Đối chiếu kết quả ghi</text>
+<rect x="634" y="175" width="412" height="322" fill="#FFFFFF" rx="6"/>
+<text x="658" y="218" font-size="19" font-weight="600" fill="#142D44">Thuộc tính bước 3</text>
+<text x="658" y="263" font-size="14" font-weight="400" fill="#455E72">Cửa sổ cần tìm</text>
+<text x="658" y="290" font-size="17" font-weight="600" fill="#142D44">Hồ sơ mẫu · Nhập mới</text>
+<text x="658" y="340" font-size="14" font-weight="400" fill="#455E72">Thời hạn chờ</text>
+<text x="658" y="367" font-size="17" font-weight="600" fill="#142D44">10 giây</text>
+<text x="658" y="417" font-size="14" font-weight="400" fill="#455E72">Khi hết thời gian</text>
+<text x="658" y="444" font-size="17" font-weight="600" fill="#142D44">Tạm dừng để kiểm tra</text>
+<rect x="236" y="537" width="156" height="40" fill="#D9E3EB" rx="6"/>
+<text x="250" y="561" font-size="15" font-weight="600" fill="#142D44">+ Thêm bước</text>
+<rect x="880" y="537" width="166" height="40" fill="#006C65" rx="6"/>
+<text x="894" y="561" font-size="15" font-weight="600" fill="#FFFFFF">Chạy thử bước</text>
+</svg>
