@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 630" font-family="Segoe UI,Arial,sans-serif"><title>Điều khiển</title>
+<rect x="0" y="0" width="1080" height="630" fill="#F2F6F9" rx="0"/>
+<rect x="0" y="0" width="204" height="630" fill="#142D44" rx="0"/>
+<text x="23" y="49" font-size="23" font-weight="600" fill="#FFFFFF">Tự động hóa</text>
+<text x="24" y="75" font-size="13" font-weight="600" fill="#9DD8CF">WINDOWS</text>
+<text x="26" y="136" font-size="16" font-weight="400" fill="#FFFFFF">Công việc</text>
+<text x="26" y="192" font-size="16" font-weight="400" fill="#FFFFFF">Thiết kế</text>
+<text x="26" y="248" font-size="16" font-weight="400" fill="#FFFFFF">Quan sát</text>
+<rect x="12" y="278" width="180" height="43" fill="#006C65" rx="6"/>
+<text x="26" y="304" font-size="16" font-weight="600" fill="#FFFFFF">Điều khiển</text>
+<text x="26" y="360" font-size="16" font-weight="400" fill="#FFFFFF">Kết quả</text>
+<text x="26" y="416" font-size="16" font-weight="400" fill="#FFFFFF">Trợ lý online</text>
+<text x="22" y="592" font-size="14" font-weight="400" fill="#C3D4E1">Máy trạm 01</text>
+<text x="236" y="51" font-size="28" font-weight="600" fill="#142D44">Điều khiển</text>
+<rect x="868" y="20" width="177" height="38" fill="#D9E3EB" rx="6"/>
+<text x="883" y="44" font-size="15" font-weight="600" fill="#006C65">Chế độ offline</text>
+<rect x="236" y="79" width="810" height="1" fill="#D9E3EB" rx="0"/>
+<text x="236" y="128" font-size="21" font-weight="600" fill="#142D44">Nhập hồ sơ từ PDF</text>
+<rect x="236" y="160" width="810" height="320" fill="#FFFFFF" rx="6"/>
+<text x="262" y="212" font-size="24" font-weight="600" fill="#915009">Tạm dừng để đối chiếu</text>
+<text x="262" y="255" font-size="17" font-weight="600" fill="#142D44">Đã xác nhận 7 / 12 hồ sơ</text>
+<rect x="262" y="280" width="748" height="10" fill="#D9E3EB" rx="6"/>
+<rect x="262" y="280" width="436" height="10" fill="#006C65" rx="6"/>
+<text x="262" y="340" font-size="17" font-weight="400" fill="#142D44">HS-008   ·   Chưa rõ kết quả ghi tại ứng dụng đích.</text>
+<text x="262" y="376" font-size="16" font-weight="400" fill="#455E72">Kiểm tra cửa sổ và bản ghi trước khi tiếp tục.</text>
+<rect x="262" y="410" width="170" height="40" fill="#006C65" rx="6"/>
+<text x="276" y="434" font-size="15" font-weight="600" fill="#FFFFFF">Đối chiếu ngay</text>
+<rect x="447" y="410" width="135" height="40" fill="#D9E3EB" rx="6"/>
+<text x="461" y="434" font-size="15" font-weight="600" fill="#455E72">Tiếp tục</text>
+<rect x="236" y="532" width="141" height="40" fill="#D9E3EB" rx="6"/>
+<text x="250" y="556" font-size="15" font-weight="600" fill="#142D44">Hủy lượt chạy</text>
+<rect x="393" y="532" width="130" height="40" fill="#D9E3EB" rx="6"/>
+<text x="407" y="556" font-size="15" font-weight="600" fill="#142D44">Thu gọn</text>
+<rect x="852" y="532" width="194" height="40" fill="#B62737" rx="6"/>
+<text x="866" y="556" font-size="15" font-weight="600" fill="#FFFFFF">Dừng khẩn cấp</text>
+</svg>

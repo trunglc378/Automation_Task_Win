@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1285 935" font-family="Segoe UI,Arial,sans-serif" font-size="16" fill="#142D44"><title>ERD</title><defs><marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10" fill="#1f6666"/></marker></defs><rect width="100%" height="100%" fill="white"/>
+<rect x="20" y="340" width="246" height="150" fill="#f3f8fb" stroke="#436780"/><rect x="20" y="340" width="246" height="36" fill="#174561"/><text x="32" y="364" font-weight="bold" fill="white">workflow</text>
+<text x="32" y="399" font-size="15">PK  id   TEXT</text>
+<text x="32" y="423" font-size="15">name   TEXT</text>
+<text x="32" y="447" font-size="15">definition_path   TEXT</text>
+<text x="32" y="471" font-size="15">version_hash   TEXT</text>
+<rect x="306" y="310" width="246" height="198" fill="#f3f8fb" stroke="#436780"/><rect x="306" y="310" width="246" height="36" fill="#174561"/><text x="318" y="334" font-weight="bold" fill="white">run</text>
+<text x="318" y="369" font-size="15">PK  id   TEXT</text>
+<text x="318" y="393" font-size="15">FK  workflow_id   TEXT</text>
+<text x="318" y="417" font-size="15">version_hash   TEXT</text>
+<text x="318" y="441" font-size="15">state   TEXT</text>
+<text x="318" y="465" font-size="15">started_at   TEXT</text>
+<text x="318" y="489" font-size="15">ended_at   TEXT ?</text>
+<rect x="660" y="310" width="246" height="222" fill="#f3f8fb" stroke="#436780"/><rect x="660" y="310" width="246" height="36" fill="#174561"/><text x="672" y="334" font-weight="bold" fill="white">record</text>
+<text x="672" y="369" font-size="15">PK  id   TEXT</text>
+<text x="672" y="393" font-size="15">FK  run_id   TEXT</text>
+<text x="672" y="417" font-size="15">item_key   TEXT</text>
+<text x="672" y="441" font-size="15">state   TEXT</text>
+<text x="672" y="465" font-size="15">step_key   TEXT</text>
+<text x="672" y="489" font-size="15">proof   TEXT ?</text>
+<text x="672" y="513" font-size="15">updated_at   TEXT</text>
+<rect x="480" y="20" width="246" height="222" fill="#f3f8fb" stroke="#436780"/><rect x="480" y="20" width="246" height="36" fill="#174561"/><text x="492" y="44" font-weight="bold" fill="white">event</text>
+<text x="492" y="79" font-size="15">PK  id   TEXT</text>
+<text x="492" y="103" font-size="15">FK  run_id   TEXT</text>
+<text x="492" y="127" font-size="15">FK  record_id   TEXT ?</text>
+<text x="492" y="151" font-size="15">step_key   TEXT ?</text>
+<text x="492" y="175" font-size="15">kind   TEXT</text>
+<text x="492" y="199" font-size="15">online   INTEGER</text>
+<text x="492" y="223" font-size="15">at   TEXT</text>
+<rect x="1005" y="58" width="246" height="150" fill="#f3f8fb" stroke="#436780"/><rect x="1005" y="58" width="246" height="36" fill="#174561"/><text x="1017" y="82" font-weight="bold" fill="white">document</text>
+<text x="1017" y="117" font-size="15">PK  id   TEXT</text>
+<text x="1017" y="141" font-size="15">FK  run_id   TEXT</text>
+<text x="1017" y="165" font-size="15">path_ref   TEXT</text>
+<text x="1017" y="189" font-size="15">sha256   TEXT</text>
+<rect x="1005" y="310" width="246" height="270" fill="#f3f8fb" stroke="#436780"/><rect x="1005" y="310" width="246" height="36" fill="#174561"/><text x="1017" y="334" font-weight="bold" fill="white">field</text>
+<text x="1017" y="369" font-size="15">PK  id   TEXT</text>
+<text x="1017" y="393" font-size="15">FK  run_id   TEXT</text>
+<text x="1017" y="417" font-size="15">FK  record_id   TEXT</text>
+<text x="1017" y="441" font-size="15">FK  document_id   TEXT ?</text>
+<text x="1017" y="465" font-size="15">page_no   INTEGER ?</text>
+<text x="1017" y="489" font-size="15">region   TEXT ?</text>
+<text x="1017" y="513" font-size="15">name   TEXT</text>
+<text x="1017" y="537" font-size="15">value   TEXT ?</text>
+<text x="1017" y="561" font-size="15">state   TEXT</text>
+<rect x="480" y="650" width="246" height="222" fill="#f3f8fb" stroke="#436780"/><rect x="480" y="650" width="246" height="36" fill="#174561"/><text x="492" y="674" font-weight="bold" fill="white">request</text>
+<text x="492" y="709" font-size="15">PK  id   TEXT</text>
+<text x="492" y="733" font-size="15">FK  run_id   TEXT</text>
+<text x="492" y="757" font-size="15">FK  record_id   TEXT ?</text>
+<text x="492" y="781" font-size="15">connector   TEXT</text>
+<text x="492" y="805" font-size="15">operation_key   TEXT</text>
+<text x="492" y="829" font-size="15">state   TEXT</text>
+<text x="492" y="853" font-size="15">updated_at   TEXT</text>
+<rect x="40" y="690" width="246" height="102" fill="#f3f8fb" stroke="#436780"/><rect x="40" y="690" width="246" height="36" fill="#174561"/><text x="52" y="714" font-weight="bold" fill="white">setting</text>
+<text x="52" y="749" font-size="15">PK  key   TEXT</text>
+<text x="52" y="773" font-size="15">value   TEXT</text>
+<path d="M266 412.4195804195804 L306 411.5804195804196" stroke="#1f6666" stroke-width="1.8" /><text x="274" y="407.25174825174827" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">1</text><text x="298" y="406.74825174825173" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M552 413.1694915254237 L660 416.8305084745763" stroke="#1f6666" stroke-width="1.8" /><text x="573.6" y="408.9016949152542" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">1</text><text x="638.4" y="411.0983050847458" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M490.9640287769784 310 L533.5251798561151 242" stroke="#1f6666" stroke-width="1.8" /><text x="499.47625899280575" y="291.4" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">1</text><text x="525.0129496402877" y="250.6" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M714.1034482758621 310 L671.8965517241379 242" stroke="#1f6666" stroke-width="1.8" /><text x="705.6620689655173" y="291.4" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..1</text><text x="680.3379310344827" y="250.6" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M477.9375 508 L548.1306818181818 650" stroke="#1f6666" stroke-width="1.8" /><text x="491.97613636363633" y="531.4" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">1</text><text x="534.0920454545454" y="616.6" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M724.2352941176471 532 L661.7647058823529 650" stroke="#1f6666" stroke-width="1.8" /><text x="711.7411764705882" y="550.6" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..1</text><text x="674.2588235294118" y="621.4" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M906 429.55652173913046 L1005 436.44347826086954" stroke="#1f6666" stroke-width="1.8" /><text x="925.8" y="425.9339130434783" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">1</text><text x="985.2" y="430.0660869565217" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M1128 208 L1128 310" stroke="#1f6666" stroke-width="1.8" /><text x="1128" y="223.4" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..1</text><text x="1128" y="284.6" text-anchor="middle" font-size="14" stroke="white" stroke-width="4" paint-order="stroke">0..*</text><path d="M367 310V5H1128V58" fill="none" stroke="#1f6666" stroke-width="2"/><text x="375" y="294">1</text><text x="1138" y="48">0..*</text></svg>
