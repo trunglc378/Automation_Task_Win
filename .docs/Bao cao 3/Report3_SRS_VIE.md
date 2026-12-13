@@ -9,7 +9,7 @@ Tên làm việc: *Trợ lý tự động hóa máy tính* (tên tiếng Anh tha
 | --- | --- |
 | Mã dự án / đơn vị triển khai | Chờ xác nhận |
 | Loại sản phẩm | Ứng dụng desktop Windows, phát triển theo hướng tùy biến OpenRPA |
-| Phiên bản | 1.0 — Đặc tả chi tiết FR-01–FR-20, chính sách I.8 và bộ 4 sơ đồ UML |
+| Phiên bản | 1.0 (dự thảo, chờ duyệt) — Đặc tả chi tiết FR-01–FR-20, chính sách I.8 và bộ 4 sơ đồ UML |
 | Ngày lập / cập nhật | 11/12/2026 |
 | Người phụ trách / người duyệt | Chờ phân công |
 | Trạng thái kiểm chứng | Dự án đang ở bước xác định yêu cầu và chuẩn bị kiểm chứng kỹ thuật. Chưa ghi nhận lần build OpenRPA, phép đo OCR/hiệu năng hoặc kết quả chạy TC/AC nào. |
