@@ -1,48 +1,41 @@
-# Phần mềm tự động hóa công việc trên Windows
+# SATW · Ngữ cảnh dự án
 
-Cập nhật ngày 10/12/2026. Tên làm việc là *Trợ lý tự động hóa máy tính*. Tên chính thức và tên viết tắt còn mở.
+**Phiên bản 2.0 · 15/12/2026**
 
-## Mục tiêu và trạng thái
+Đọc [yêu cầu hợp nhất](Yeu%20cau%20phan%20mem.md) và [Báo cáo 1](Bao%20cao%201/Report1_Gioi_thieu.md) trước khi thay đổi phạm vi. Khi có xung đột với tài liệu v1, dùng quyết định v2.0. [Quy tắc phối hợp](MULTI_AGENT.md) áp dụng cho người và agent phát triển. Các vai trò dự án không tạo ra tài khoản trong sản phẩm.
 
-Người dùng ghi thao tác, sửa thành các bước, lưu rồi chạy lại với dữ liệu khác. Ví dụ, với một thư mục hồ sơ scan, người dùng có thể đọc từng trang, đối chiếu trường OCR với ảnh gốc, sửa giá trị rồi cho quy trình nhập vào cửa sổ đích. Khi bị gián đoạn, người dùng cần biết hồ sơ nào đã ghi thành công để tiếp tục đúng chỗ.
+## Phạm vi
 
-Dự án đang ở bước xác định yêu cầu và chuẩn bị kiểm chứng kỹ thuật. Nguồn hiện hành là [Yêu cầu phần mềm](<Yeu cau phan mem.md>). Các tiêu chí ở mục I.11 là đầu ra cần chứng minh. Bộ tài liệu này chưa ghi nhận lần build OpenRPA, phép đo OCR hay kết quả nghiệm thu nào.
+| Quyết định | Hệ quả triển khai |
+|---|---|
+| Một ứng dụng SATW | Tiếp tục dự án Automation_Task_Win. SACD kết thúc với tư cách dự án nghiệp vụ riêng. |
+| Một máy, một người tại một thời điểm | Cài độc lập trên từng máy. Dùng hồ sơ Windows hiện hành, không cần tài khoản SATW, máy chủ hay quản trị tập trung. |
+| Ngoại tuyến là mặc định | Ghi, sửa, chạy quy trình, OCR, kho kiến thức và báo cáo cá nhân hoạt động khi ngắt Internet. Tác vụ dùng website nội bộ cần mạng nội bộ tương ứng. |
+| Không chạy trợ lý AI trên máy | Không cài Ollama, LLM, VLM hoặc mô hình tạo vector cục bộ. Giữ Tesseract và dữ liệu nhận dạng chữ Việt, Anh để đọc ảnh scan bằng CPU. |
+| AI trực tuyến tùy chọn | Người dùng quyết định nhà cung cấp và nội dung được gửi. Chỉ máy được phép mới bật Online. Không yêu cầu gói AI trả phí. |
+| Tái sử dụng nghiệp vụ | Số văn bản, ngày ký, số hóa đơn hay mã hồ sơ đều là trường do người dùng định nghĩa trong mẫu. |
+| Quyền kiểm soát | Tách quyền gửi dữ liệu, quyền thực thi và quyền gửi kết quả cuối. Thay đổi trên ứng dụng đích phải được kiểm chứng. |
 
-## Quyết định và giới hạn thiết kế
+Ngoài phạm vi phiên bản này gồm ứng dụng di động, điều hành nhiều máy, phân quyền theo tổ chức, luân chuyển hồ sơ giữa hai máy qua USB, trình ký, giao nhận văn bản theo cấp và dịch vụ AI cục bộ. Xuất quy trình và sao lưu tệp cá nhân vẫn được hỗ trợ.
 
-| Nội dung | Căn cứ làm việc |
-| --- | --- |
-| Nền tảng | Ứng dụng desktop Windows riêng, phát triển theo hướng tùy biến OpenRPA. Pulover là tham chiếu trải nghiệm ghi và sửa macro. Chỉ bổ sung AutoHotkey khi có nhu cầu đã kiểm chứng. |
-| Offline | Bộ cài phải đủ phụ thuộc và mô hình OCR. Giao diện kiểu Computer Use cho phép quan sát, tạm dừng và tiếp quản. Khi offline, bộ thực thi chạy các bước đã thiết lập. |
-| Online | Chỉ dùng dịch vụ đã cấu hình trên máy được phép. Công tắc thuộc ứng dụng. Quyền AI thực thi và quyền gửi tài liệu hoặc ảnh màn hình phải xét riêng. AI gọi bộ thực thi chung. |
-| Giao diện | Đề xuất WPF/XAML theo MVVM và giao diện tiếng Việt. Bảng điều khiển cần thu gọn hoặc di chuyển để giữ đúng mục tiêu, focus và tọa độ thao tác. |
-| Ngôn ngữ và runtime | Định hướng C#. Build đúng commit và target framework của OpenRPA trước. Nguồn ghi nhận net462 ở bản đã tham khảo. Đánh giá .NET Framework 4.8 hoặc tách tiến trình khi có bằng chứng về tương thích. |
-| Quy trình và dữ liệu | Giữ định dạng workflow của OpenRPA ở bản đầu. Đề xuất SQLite cho lịch sử, tiến độ và cấu hình, JSON cho tham số và trao đổi mô-đun. Tài liệu và ảnh lưu thành tệp có tham chiếu. |
-| Phụ thuộc đề xuất | PdfPig đọc lớp chữ, PDFium render trang scan, Tesseract với mô hình Việt/Anh thực hiện OCR, ClosedXML xử lý .xlsx. Chọn wrapper, phiên bản và phương án đóng gói Inno Setup sau thử nghiệm trên máy đích. |
+## Các ranh giới cần giữ
 
-## Phạm vi và thứ tự phát triển
+- M03 cấp quyền điều khiển desktop duy nhất. Trước thao tác phải kiểm cửa sổ, focus và khóa bản ghi. Khi dừng khẩn, chặn bước mới và nhả phím, nút chuột do ứng dụng giữ.
+- Lưu điểm kiểm soát trước ghi. Nếu thiếu bằng chứng đích, chuyển sang đối chiếu. Không tự chạy lại sau gián đoạn, đổi dịch vụ hay bật mạng.
+- Chỉ dùng dữ liệu thử đã loại thông tin nhạy cảm. Không commit khóa, ảnh màn hình, kho cá nhân hoặc dữ liệu OCR thực.
+- Dùng C#, WPF/XAML, MVVM và SQLite làm hướng thiết kế. P0 cần kiểm chứng bản OpenRPA, runtime, thư viện và giấy phép. Không coi bản thử TXT là bằng chứng cho OCR hoặc tự động hóa desktop.
+- Không gắn lại phân quyền tổ chức, chuyển USB hai máy hay AI Local vào các mẫu tài liệu. Online mặc định tắt, ngân sách API mặc định bằng 0.
 
-| Giai đoạn theo mục I.10 | Đầu ra cần kiểm chứng |
-| --- | --- |
-| Kiểm chứng kỹ thuật | Ghi lại commit, runtime và phụ thuộc. Build, chạy độc lập, ghi và phát lại thao tác trên ứng dụng mẫu, thử tùy biến giao diện và OCR mẫu. |
-| Bản offline đầu tiên | Tạo, ghi, sửa, lưu và mở lại workflow. Chạy từng bước hoặc cả quy trình, lặp theo dòng dữ liệu, theo dõi tiến độ và tiếp quản khi sai cửa sổ. |
-| Mở rộng tài liệu | Đọc lớp chữ hoặc OCR theo trang, xem lại vùng nguồn, sửa trường rồi xử lý hàng loạt. Đối chiếu kết quả từng bản ghi trước khi ghi lại. |
-| Mở rộng online | Kiểm tra quyền connector, quyền gửi dữ liệu và quyền AI. Thử tắt online giữa tác vụ, mất mạng và bật lại khi yêu cầu trước chưa rõ kết quả. |
+## Lộ trình
 
-Khi giao việc, dùng **FR-01–FR-03** cho quản lý, ghi và thiết kế workflow, **FR-04–FR-07** cho thao tác và nhận diện mục tiêu, **FR-08–FR-09** cho dữ liệu và luồng, **FR-10–FR-12** cho PDF/OCR và trích trường, **FR-13–FR-16** cho thực thi và phục hồi, **FR-17–FR-18** cho hàng đợi và gói chia sẻ, **FR-19–FR-20** cho online và AI. Lập lịch, kích hoạt theo tệp mới và danh sách connector bổ sung là các hướng mở rộng.
+| Giai đoạn | Sản phẩm cần có | Điều kiện chuyển giai đoạn |
+|---|---|---|
+| P0 | Kiểm chứng OpenRPA độc lập, phiên bản .NET, OCR và ứng dụng đích | Ghi lại bản nguồn, cấu hình máy, kết quả build, chạy thử và số đo. Nếu không tương thích, thử tách tiến trình hoặc thay bộ kết nối. |
+| P1 | Lõi ngoại tuyến, bảng điều khiển, ghi và phát lại | Nhập đúng dữ liệu mẫu, dừng an toàn và phục hồi không trùng. |
+| P2 | Tài liệu, kho kiến thức, báo cáo và lịch | Hoàn tất UC-02, UC-05, UC-06, UC-08 không cần AI. |
+| P3 | AI Online và trợ lý học tập | Kiểm tra giới hạn dữ liệu, chi phí và chuyển sang thao tác thủ công. |
+| P4 | Đóng gói và nghiệm thu | Cài thử trên máy sạch, khôi phục bản sao, kiểm tra phụ thuộc, tài liệu vận hành và các ca nghiệm thu. |
 
-## Quy tắc cần giữ khi sửa thiết kế hoặc mã
+## Bàn giao
 
-- **BR-01–BR-05.** Ưu tiên dữ liệu hoặc đối tượng giao diện. Trước khi phát chuột/phím, xác định ứng dụng và cửa sổ. Chờ trạng thái với thời hạn, giới hạn số lần thử và xác minh kết quả bước ghi.
-- **BR-06–BR-09.** Nếu ứng dụng đích có thể đã nhận dữ liệu, đối chiếu bản ghi trước khi chạy lại. Trường OCR sai quy tắc cần người dùng xem xét. Sau tiếp quản, kiểm lại cửa sổ, dữ liệu và bước hiện hành. Khi dừng, hiển thị phần thay đổi đã thực hiện ở ứng dụng đích.
-- **Mục I.8.** Khi offline, các thành phần thuộc phạm vi kiểm soát không khởi tạo yêu cầu Internet. Tắt online phải chặn yêu cầu mới, hủy kết nối nếu có thể và tạm dừng bước phụ thuộc. Khi bật lại, chỉ gửi lại dữ liệu theo quy tắc cho phép. Phạm vi kiểm soát plugin, script và tiến trình con còn cần xác định.
-- **NFR-01–NFR-11.** Kiểm tra cài đặt offline, quyền và bí mật trong log, thời hạn lưu ảnh/OCR, phục hồi, khả năng sử dụng, độ phản hồi UI, DPI và nhiều màn hình, tách mô-đun, cập nhật offline, kiểm toán và nguồn gốc phụ thuộc. Đề xuất mỗi desktop chỉ có một tác vụ phát chuột/phím tại một thời điểm.
-
-## Điểm cần chốt trước SRS
-
-Theo mục I.12, cần xác định Windows, cấu hình và quyền cài đặt, ứng dụng đích, hai hoặc ba quy trình thực tế, bộ PDF/ảnh cùng trường cần trích. Cần làm rõ nhu cầu lập lịch, chạy khi khóa máy hoặc vắng người, chính sách phân quyền, lưu nhật ký, nhà cung cấp AI và loại dữ liệu được phép gửi. Chốt ngưỡng RAM, tốc độ, độ chính xác OCR, thời gian dừng và quy mô sau khi đo trên máy và bộ mẫu đã chọn.
-
-## Đọc tiếp
-
-- [Yêu cầu phần mềm](<Yeu cau phan mem.md>) — mục I.5–I.11 cho chức năng, quy tắc và nghiệm thu, mục II cho phương án công nghệ.
-- [Phối hợp các vai trò](MULTI_AGENT.md) — cách giao việc và kiểm tra bàn giao.
+Đọc [kế hoạch](Bao%20cao%202/Report2_Project_Management_Plan_VIE.md), [SRS](Bao%20cao%203/Report3_SRS_VIE.md), [SDS](Bao%20cao%204/Report4_SDS_VIE.md) và [kiểm thử](Bao%20cao%205/Report5.0_Test_Documentation.md). Ghi thay đổi vào work_log.md cùng mã yêu cầu, tệp sửa, lệnh kiểm tra, kết quả và phần chưa kiểm chứng. Mọi thay đổi phải truy được tới tiêu chí và bằng chứng. Không gán Pass từ thiết kế.
