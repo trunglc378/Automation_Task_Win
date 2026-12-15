@@ -20,3 +20,12 @@
   - Hỗ trợ đọc/ghi trực tiếp TXT, CSV, JSON, XML/SpreadsheetML/WordprocessingML (OpenXML chuẩn không cần thư viện ngoài) bằng .NET Framework 4.8 (`System.IO.Compression`, `System.Xml.Linq`).
   - Hỗ trợ gọi `tesseract.exe` cục bộ qua tiến trình con (CLI adapter) khi có sẵn binary + `vie`/`eng` traineddata, và trả lỗi rõ ràng (không giả lập âm thầm) khi thiếu binary trong luồng thật.
 - **Cách quay lui**: Khi đóng gói bộ cài có kèm `tesseract.exe` và DLL bên thứ ba, chỉ cần thay/bổ sung adapter trong `Infrastructure`.
+
+## TD-04 · Global Input Hook, DPI PerMonitorV2, AI HTTP Client & Đóng gói Inno Setup (2026-12-16)
+- **Bối cảnh**: Cần hoàn thiện trải nghiệm desktop thực tế trên Windows x64 mà vẫn giữ chuỗi biên dịch thuần `csc.exe` (C# 5, .NET Framework 4.8, 0 phụ thuộc NuGet).
+- **Quyết định**:
+  1. `WindowsGlobalInputHook` dùng P/Invoke `SetWindowsHookEx` (`WH_MOUSE_LL`/`WH_KEYBOARD_LL`) với delegate `readonly` + finalizer tránh GC, lọc tiêu đề cửa sổ đích, chặn trường mật khẩu và phím dừng khẩn `Ctrl+Shift+F12`.
+  2. Nhúng `src/Bootstrap/app.manifest` khai báo `PerMonitorV2` trực tiếp qua `/win32manifest:` trong `build.ps1`.
+  3. `OnlineAiHttpClient` dùng `HttpWebRequest` tích hợp chặt `OnlinePolicy` + `ProviderRouter` + `SensitiveLogRedactor`, bắt buộc `https://` (chỉ cho phép `http://` với loopback) và dùng `CancellationTokenSource.CancelAfter` đảm bảo timeout async thực sự có hiệu lực.
+  4. Chuẩn bị sẵn `tools/SATW-Setup.iss` (UTF-8 BOM, x64) và `OpenRpaCliAdapter` (out-of-process) để khi máy có `iscc` / `OpenRPA.exe` / `tesseract.exe` là có thể biên dịch bộ cài `.exe` và vận hành ngay.
+- **Cách quay lui**: Gỡ `/win32manifest:` trong `build.ps1` hoặc thay adapter bằng bản triển khai khác qua giao diện `IWorkflowAdapter`/`IOcrEngine`.

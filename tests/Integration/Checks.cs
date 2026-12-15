@@ -138,5 +138,6 @@ class Checks
         P2Checks.Run(dir, Check);
         P3Checks.Run(Check);
         V2CoverageChecks.RunAll();
+        V2FullFeatureChecks.RunAll();
     }
 }

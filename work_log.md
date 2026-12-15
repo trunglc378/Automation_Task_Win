@@ -53,3 +53,12 @@ Lược đồ mới trong [Báo cáo 4](.docs/Bao%20cao%204/Report4_SDS_VIE.md) 
   - Sửa đủ các phát hiện từ Rà soát độc lập (path traversal `BackupService`, regex bí mật ngoặc kép JSON trong `SensitiveLogRedactor`, cảnh báo trung thực khi `sqliteV2Store == null`, `TrimEnd('\\','/')` cho `--tessdata-dir`).
 - **Lệnh kiểm tra**: `.\build.ps1 -Test` → **130/130 PASS** (0 lỗi, 0 cảnh báo).
 - **Báo cáo 5**: **66 Pass / 22 Blocked / 0 NotRun / 0 Failed** trên tổng 88 ca.
+
+## 16/12/2026 · Hoàn thiện Global Hook, 6 tab WPF, AI HTTP Client, Lịch nền, DPI PerMonitorV2 & Inno Setup
+- **Điều phối Multi-Agent**: Agent chính + 4 agent phụ (Đợt 1 song song: Agent 1 Infra/Manifest/Inno & Agent 2 WPF UI/Wiring; Đợt 2 song song: Agent 3 `V2FullFeatureChecks` & Agent 4 Rà soát độc lập Read-only).
+- **Thay đổi chính**:
+  - `src/Infrastructure/WindowsGlobalInputHook.cs`, `OnlineAiHttpClient.cs`, `OpenRpaCliAdapter.cs`.
+  - `src/Bootstrap/app.manifest` (`PerMonitorV2`) nhúng trong `build.ps1`; `tools/SATW-Setup.iss` (UTF-8 BOM) & cập nhật `tools/package-offline.ps1`.
+  - Nâng cấp `src/Presentation/Views/WorkflowsView.xaml` (6 tab) và `src/Bootstrap/App.xaml.cs`: nối Global Hook vào `SCR-02`, thêm tab `SCR-07/08 · Tài liệu & Báo cáo`, khung duyệt kế hoạch AI trên `SCR-06`, Lịch cá nhân + `DispatcherTimer` 30s trên `SCR-11/12`.
+  - Sửa triệt để phát hiện từ Rà soát độc lập: bắt buộc HTTPS trừ loopback & timeout async thực trên `OnlineAiHttpClient`, giữ delegate `readonly` + finalizer trên `WindowsGlobalInputHook`, lưu `SATW-Setup.iss` dạng UTF-8 BOM.
+- **Lệnh kiểm tra**: `.\tools\package-offline.ps1` (gồm `.\build.ps1 -Test`) → **136/136 PASS** (0 lỗi, 0 cảnh báo), đóng gói offline thành công tại `dist\SATW-2.0-win-x64`.

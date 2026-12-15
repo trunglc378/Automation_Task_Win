@@ -19,7 +19,7 @@ try {
     }
     $files = (Get-ChildItem src/Infrastructure,src/Presentation,src/Bootstrap -Recurse -Filter *.cs).FullName
     $resources = @('/resource:src/Presentation/Views/WorkflowsView.xaml,WorkflowsView.xaml','/resource:.docs/Bao cao 4/database/schema.sql,schema.sql')
-    Invoke-Compile ($refs + $resources + @('/target:winexe','/out:bin/Automation.exe') + $files)
+    Invoke-Compile ($refs + $resources + @('/target:winexe','/win32manifest:src/Bootstrap/app.manifest','/out:bin/Automation.exe') + $files)
     if ($Test) {
         Invoke-Compile ($refs + @('/r:bin/Automation.exe','/target:exe','/out:bin/Checks.exe') + (Get-ChildItem tests -Recurse -Filter *.cs).FullName)
         & .\bin\Checks.exe

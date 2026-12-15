@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Automation.Domain;
 using Automation.Application;
@@ -26,17 +27,29 @@ namespace Automation.Bootstrap
         readonly string operationalDbPath;
         readonly DesktopLease desktopLease = new DesktopLease();
         readonly WindowsInputAdapter inputAdapter = new WindowsInputAdapter();
+        readonly WindowsGlobalInputHook globalHook = new WindowsGlobalInputHook();
         readonly WorkflowCatalog workflowCatalog;
         readonly WorkflowRecorder workflowRecorder = new WorkflowRecorder();
         readonly OnlinePolicy onlinePolicy = new OnlinePolicy();
+        readonly AiPlanService aiPlanService = new AiPlanService();
+        readonly PlanValidator planValidator = new PlanValidator();
+        readonly OpenXmlDocumentReader documentReader = new OpenXmlDocumentReader();
+        readonly DocumentIntake documentIntake = new DocumentIntake();
+        readonly TesseractOcrEngine ocrEngine = new TesseractOcrEngine();
+        readonly TaskSchedulerService taskSchedulerService;
         readonly ProfileStore profileStore;
         readonly BackupService backupService = new BackupService();
+        readonly List<WorkflowMetadata> catalogItems = new List<WorkflowMetadata>();
+        readonly List<PersonalTask> personalTasks = new List<PersonalTask>();
 
         KnowledgeStore knowledgeStore = new KnowledgeStore();
         RunRepository operationalRunRepository;
         SqliteV2Store sqliteV2Store;
         UserProfileConfig profileConfig;
         DesktopLeaseToken activeLease;
+        AiPlan currentAiPlan;
+        DispatcherTimer schedulerTimer;
+        string currentDocPath;
         string[] files = new string[0];
         string id, output;
         ExecutionCoordinator coordinator;
@@ -105,6 +118,7 @@ namespace Automation.Bootstrap
             profileStore = new ProfileStore(dataDirectory);
             profileConfig = profileStore.Load();
             workflowCatalog = new WorkflowCatalog(Path.Combine(dataDirectory, "workflows"));
+            taskSchedulerService = new TaskSchedulerService(delegate { return true; });
             InitializeOperationalStore();
             LoadPersistedKnowledge();
 
@@ -114,6 +128,7 @@ namespace Automation.Bootstrap
             BindBatchTab();
             BindWorkflowAndRecordTab();
             BindOnlinePolicyTab();
+            BindDocumentTab();
             BindKnowledgeTab();
             BindBackupTab();
             CheckUnfinishedRunRecovery();
@@ -125,6 +140,13 @@ namespace Automation.Bootstrap
             };
             view.Closed += delegate
             {
+                if (schedulerTimer != null)
+                {
+                    schedulerTimer.Stop();
+                    schedulerTimer = null;
+                }
+                try { globalHook.Dispose(); }
+                catch (Exception) { }
                 if (workflowRecorder.IsRecording) workflowRecorder.Stop();
                 ReleaseActiveLease();
             };
@@ -152,6 +174,9 @@ namespace Automation.Bootstrap
 
         void BindWorkflowAndRecordTab()
         {
+            globalHook.InputCaptured += OnGlobalInputCaptured;
+            globalHook.EmergencyStopRequested += OnGlobalEmergencyStopRequested;
+
             RefreshCatalogList();
             Btn("RecordToggle").Click += delegate
             {
@@ -171,12 +196,14 @@ namespace Automation.Bootstrap
                             return;
                         }
                         workflowRecorder.Start(target);
+                        globalHook.Start(target);
                         Btn("RecordToggle").Content = "Dừng ghi & Lưu";
-                        Get<TextBlock>("RecordStatus").Text = "Đang ghi cửa sổ đích: " + target + " (không lưu mật khẩu/trường nhạy cảm).";
+                        Get<TextBlock>("RecordStatus").Text = "Đang ghi cửa sổ đích: " + target + " (0 bước · nhấn Ctrl+Shift+F12 để dừng khẩn cấp; không lưu mật khẩu/trường nhạy cảm).";
                     }
                     else
                     {
                         string target = workflowRecorder.TargetWindowTitle;
+                        globalHook.Stop();
                         workflowRecorder.Stop();
                         ReleaseActiveLease();
                         WorkflowDefinition def = workflowRecorder.ToWorkflowDefinition(target);
@@ -195,14 +222,143 @@ namespace Automation.Bootstrap
                 }
                 catch (Exception e)
                 {
+                    try { globalHook.Stop(); }
+                    catch (Exception) { }
+                    if (workflowRecorder.IsRecording) workflowRecorder.Stop();
                     ReleaseActiveLease();
+                    Btn("RecordToggle").Content = "Bắt đầu ghi";
                     Get<TextBlock>("RecordStatus").Text = "Lỗi ghi/lưu quy trình (" + e.GetType().Name + "): " + e.Message;
                 }
             };
+
+            Button deleteBtn = Btn("DeleteWorkflowButton");
+            if (deleteBtn != null)
+            {
+                deleteBtn.Click += delegate
+                {
+                    try
+                    {
+                        ListBox list = Get<ListBox>("CatalogList");
+                        int idx = list != null ? list.SelectedIndex : -1;
+                        if (idx < 0 || idx >= catalogItems.Count)
+                        {
+                            Get<TextBlock>("RecordStatus").Text = "Vui lòng chọn một quy trình trong danh mục để xóa.";
+                            return;
+                        }
+
+                        WorkflowMetadata selected = catalogItems[idx];
+                        MessageBoxResult confirm = MessageBox.Show(
+                            view,
+                            "Bạn có chắc chắn muốn xóa quy trình \"" + selected.Name + "\" khỏi danh mục cục bộ không?",
+                            "Xác nhận xóa quy trình",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Warning);
+
+                        if (confirm != MessageBoxResult.Yes)
+                        {
+                            Get<TextBlock>("RecordStatus").Text = "Đã hủy xóa quy trình \"" + selected.Name + "\".";
+                            return;
+                        }
+
+                        bool deleted = workflowCatalog.Delete(selected.Id);
+                        RefreshCatalogList();
+                        Get<TextBlock>("RecordStatus").Text = deleted
+                            ? "Đã xóa quy trình \"" + selected.Name + "\"."
+                            : "Không tìm thấy tệp quy trình để xóa: \"" + selected.Name + "\".";
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("RecordStatus").Text = "Xóa quy trình thất bại (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
+        }
+
+        void OnGlobalInputCaptured(CapturedInputEvent evt)
+        {
+            if (evt == null || !workflowRecorder.IsRecording) return;
+
+            if (evt.IsSensitiveField)
+            {
+                int safeCount = CountNonSensitiveRecordedSteps();
+                view.Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (!workflowRecorder.IsRecording) return;
+                    Get<TextBlock>("RecordStatus").Text = String.Format(
+                        "Đang ghi cửa sổ đích: {0} ({1} bước · đã bỏ qua trường nhạy cảm · Ctrl+Shift+F12 để dừng khẩn cấp).",
+                        workflowRecorder.TargetWindowTitle, safeCount);
+                }));
+                return;
+            }
+
+            string targetTitle = workflowRecorder.TargetWindowTitle ?? "";
+            string capturedTitle = evt.WindowTitle ?? "";
+            string effectiveTitle = (!String.IsNullOrEmpty(targetTitle) &&
+                capturedTitle.IndexOf(targetTitle, StringComparison.OrdinalIgnoreCase) >= 0)
+                ? targetTitle
+                : capturedTitle;
+
+            RecordedActionKind kind = ParseRecordedActionKind(evt.ActionType);
+            bool captured = workflowRecorder.TryCapture(kind, effectiveTitle, evt.TargetHint ?? "", evt.Value ?? "", false);
+            if (captured)
+            {
+                int stepCount = CountNonSensitiveRecordedSteps();
+                view.Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (!workflowRecorder.IsRecording) return;
+                    Get<TextBlock>("RecordStatus").Text = String.Format(
+                        "Đang ghi cửa sổ đích: {0} ({1} bước đã ghi · nhấn Ctrl+Shift+F12 để dừng khẩn cấp).",
+                        workflowRecorder.TargetWindowTitle, stepCount);
+                }));
+            }
+        }
+
+        void OnGlobalEmergencyStopRequested()
+        {
+            try { globalHook.Stop(); }
+            catch (Exception) { }
+            if (workflowRecorder.IsRecording) workflowRecorder.Stop();
+            try { inputAdapter.ReleaseAllHeldInputs(); }
+            catch (Exception) { }
+            ReleaseActiveLease();
+
+            view.Dispatcher.BeginInvoke(new Action(delegate
+            {
+                Btn("RecordToggle").Content = "Bắt đầu ghi";
+                Get<TextBlock>("RecordStatus").Text =
+                    "Đã dừng khẩn cấp (Ctrl+Shift+F12): đã dừng ghi, nhả quyền điều khiển máy tính và giải phóng phím giữ.";
+            }));
+        }
+
+        int CountNonSensitiveRecordedSteps()
+        {
+            IReadOnlyList<RecordedAction> actions = workflowRecorder.GetActions();
+            int count = 0;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                if (!actions[i].IsSensitive) count++;
+            }
+            return count;
+        }
+
+        static RecordedActionKind ParseRecordedActionKind(string actionType)
+        {
+            if (String.IsNullOrWhiteSpace(actionType)) return RecordedActionKind.KeyPress;
+            RecordedActionKind parsed;
+            if (Enum.TryParse<RecordedActionKind>(actionType.Trim(), true, out parsed))
+                return parsed;
+
+            string lower = actionType.Trim().ToLowerInvariant();
+            if (lower.Contains("double")) return RecordedActionKind.DoubleClick;
+            if (lower.Contains("click") || lower.Contains("mouse")) return RecordedActionKind.Click;
+            if (lower.Contains("type") || lower.Contains("text")) return RecordedActionKind.TypeText;
+            if (lower.Contains("focus") || lower.Contains("window")) return RecordedActionKind.FocusWindow;
+            return RecordedActionKind.KeyPress;
         }
 
         void RefreshCatalogList()
         {
+            catalogItems.Clear();
             try
             {
                 IReadOnlyList<WorkflowMetadata> workflows = workflowCatalog.ListAll();
@@ -210,6 +366,7 @@ namespace Automation.Bootstrap
                 for (int i = 0; i < workflows.Count; i++)
                 {
                     WorkflowMetadata wf = workflows[i];
+                    catalogItems.Add(wf);
                     int stepCount = wf.Steps != null ? wf.Steps.Count : 0;
                     display.Add(String.Format("{0} ({1} bước)", wf.Name, stepCount));
                 }
@@ -233,12 +390,255 @@ namespace Automation.Bootstrap
                     profileConfig.OnlineEnabled = nextMode == OnlineMode.Online;
                     profileStore.Save(profileConfig);
                     UpdateOnlinePolicyDisplay();
+                    if (currentAiPlan != null)
+                        EvaluateAndRenderAiPlan(false);
                 }
                 catch (Exception e)
                 {
                     Get<TextBlock>("OnlineStatus").Text = "Không thể chuyển chế độ Online (" + e.GetType().Name + ").";
                 }
             };
+
+            Button createPlanBtn = Btn("CreateSamplePlanButton");
+            if (createPlanBtn != null)
+            {
+                createPlanBtn.Click += delegate
+                {
+                    currentAiPlan = new AiPlan
+                    {
+                        PlanId = "plan-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture),
+                        ApprovedByUser = false,
+                        RequiredDependencies = new List<string> { "local-reader" },
+                        Steps = new List<AiPlanStep>
+                        {
+                            new AiPlanStep
+                            {
+                                Key = "doc-tai-lieu",
+                                Description = "Đọc và trích xuất dữ liệu tài liệu cục bộ",
+                                HasExternalEffect = false,
+                                RequiresUserApproval = false,
+                                RequiresOnlineApi = false
+                            },
+                            new AiPlanStep
+                            {
+                                Key = "goi-ai-tom-tat",
+                                Description = "Gọi API AI tóm tắt và đề xuất phương án",
+                                HasExternalEffect = false,
+                                RequiresUserApproval = true,
+                                RequiresOnlineApi = true
+                            },
+                            new AiPlanStep
+                            {
+                                Key = "xuat-ket-qua",
+                                Description = "Lưu kết quả đã kiểm duyệt ra tệp đích",
+                                HasExternalEffect = true,
+                                RequiresUserApproval = true,
+                                RequiresOnlineApi = false
+                            }
+                        }
+                    };
+                    aiPlanService.EvaluateForMode(currentAiPlan, onlinePolicy.Mode);
+                    RenderAiPlanSteps();
+                    Get<TextBlock>("AiPlanStatus").Text = String.Format(
+                        "Đã tạo kế hoạch mẫu {0} (Chưa duyệt · Chế độ: {1}). Bấm 'Kiểm tra' hoặc 'Duyệt kế hoạch'.",
+                        currentAiPlan.PlanId,
+                        onlinePolicy.Mode == OnlineMode.Online ? "Online" : "Offline");
+                };
+            }
+
+            Button evalPlanBtn = Btn("EvaluatePlanButton");
+            if (evalPlanBtn != null)
+            {
+                evalPlanBtn.Click += delegate
+                {
+                    EvaluateAndRenderAiPlan(false);
+                };
+            }
+
+            Button approvePlanBtn = Btn("ApprovePlanButton");
+            if (approvePlanBtn != null)
+            {
+                approvePlanBtn.Click += delegate
+                {
+                    EvaluateAndRenderAiPlan(true);
+                };
+            }
+        }
+
+        void EvaluateAndRenderAiPlan(bool approve)
+        {
+            TextBlock statusBlock = Get<TextBlock>("AiPlanStatus");
+            if (currentAiPlan == null)
+            {
+                if (statusBlock != null)
+                    statusBlock.Text = "Chưa có kế hoạch AI. Hãy bấm 'Tạo kế hoạch mẫu' trước.";
+                return;
+            }
+
+            if (approve)
+                currentAiPlan.ApprovedByUser = true;
+
+            aiPlanService.EvaluateForMode(currentAiPlan, onlinePolicy.Mode);
+            Automation.Domain.ValidationResult validation = planValidator.ValidateForMode(
+                currentAiPlan,
+                new[] { "local-reader" },
+                onlinePolicy.Mode);
+            RenderAiPlanSteps();
+
+            if (statusBlock != null)
+            {
+                string modeLabel = onlinePolicy.Mode == OnlineMode.Online ? "Online" : "Offline";
+                string approvalLabel = currentAiPlan.ApprovedByUser ? "Đã duyệt" : "Chưa duyệt";
+                statusBlock.Text = String.Format(
+                    "Kế hoạch {0} ({1} · {2}): {3}",
+                    currentAiPlan.PlanId,
+                    modeLabel,
+                    approvalLabel,
+                    validation.IsValid ? "Hợp lệ, sẵn sàng thực thi." : validation.Message);
+            }
+        }
+
+        void RenderAiPlanSteps()
+        {
+            ListBox list = Get<ListBox>("AiPlanStepsList");
+            if (list == null) return;
+            if (currentAiPlan == null || currentAiPlan.Steps == null)
+            {
+                list.ItemsSource = new string[0];
+                return;
+            }
+
+            var lines = new List<string>();
+            for (int i = 0; i < currentAiPlan.Steps.Count; i++)
+            {
+                AiPlanStep step = currentAiPlan.Steps[i];
+                string apiTag = step.RequiresOnlineApi ? "API Online" : "Cục bộ";
+                lines.Add(String.Format(
+                    "[{0}] {1} ({2}) — {3} · {4}",
+                    step.Status.ToString(),
+                    step.Key,
+                    apiTag,
+                    step.Description ?? "",
+                    step.StatusMessage ?? ""));
+            }
+            list.ItemsSource = lines;
+        }
+
+        void BindDocumentTab()
+        {
+            Button chooseBtn = Btn("ChooseDocButton");
+            if (chooseBtn != null)
+            {
+                chooseBtn.Click += async delegate
+                {
+                    var dialog = new OpenFileDialog
+                    {
+                        Title = "Chọn tệp tài liệu (.docx hoặc .txt)",
+                        Filter = "Tài liệu Word & Văn bản|*.docx;*.txt|Tài liệu Word (*.docx)|*.docx|Văn bản UTF-8 (*.txt)|*.txt",
+                        CheckFileExists = true
+                    };
+                    if (dialog.ShowDialog(view) != true) return;
+
+                    try
+                    {
+                        string selectedPath = dialog.FileName;
+                        IReadOnlyList<PageText> pages = await documentReader.ReadTextAsync(
+                            new DocumentRef { FilePath = selectedPath },
+                            CancellationToken.None);
+
+                        currentDocPath = selectedPath;
+                        var sb = new StringBuilder();
+                        for (int i = 0; i < pages.Count; i++)
+                        {
+                            if (pages.Count > 1)
+                                sb.AppendLine("--- Trang " + pages[i].Page + " ---");
+                            sb.AppendLine(pages[i].Text ?? "");
+                        }
+                        Get<TextBox>("DocPreviewBox").Text = sb.ToString().TrimEnd();
+                        Get<TextBlock>("DocStatus").Text = String.Format(
+                            "Đã đọc tệp \"{0}\" ({1} trang) bằng OpenXmlDocumentReader.",
+                            Path.GetFileName(selectedPath),
+                            pages.Count);
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("DocStatus").Text = "Không thể đọc tài liệu (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
+
+            Button validateBtn = Btn("DocValidateButton");
+            if (validateBtn != null)
+            {
+                validateBtn.Click += delegate
+                {
+                    try
+                    {
+                        string input = (Get<TextBox>("DocDateInput").Text ?? "").Trim();
+                        string previewText = Get<TextBox>("DocPreviewBox").Text ?? "";
+                        string candidate = input;
+                        bool extractedByRegex = false;
+
+                        if (!String.IsNullOrEmpty(input) && !String.IsNullOrWhiteSpace(previewText))
+                        {
+                            var patterns = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                            patterns["Ngay"] = input;
+                            IReadOnlyDictionary<string, string> extracted = documentIntake.ExtractFields(previewText, patterns);
+                            string matched;
+                            if (extracted.TryGetValue("Ngay", out matched) && !String.IsNullOrWhiteSpace(matched))
+                            {
+                                candidate = matched;
+                                extractedByRegex = !String.Equals(matched, input, StringComparison.Ordinal);
+                            }
+                        }
+
+                        DateFieldValidationResult result = documentIntake.ValidateDateField("Ngay", candidate, currentDocPath);
+                        string prefix = extractedByRegex ? ("Trích xuất theo Regex = \"" + candidate + "\" · ") : "";
+                        if (result.Verified)
+                        {
+                            Get<TextBlock>("DocStatus").Text = String.Format(
+                                "{0}Hợp lệ ({1} · Trạng thái: {2}).",
+                                prefix, result.RawValue, result.State);
+                        }
+                        else
+                        {
+                            Get<TextBlock>("DocStatus").Text = String.Format(
+                                "{0}Chưa hợp lệ ({1}): {2}",
+                                prefix, result.State, result.Reason);
+                        }
+                    }
+                    catch (ArgumentException e)
+                    {
+                        Get<TextBlock>("DocStatus").Text = "Biểu thức Regex không hợp lệ: " + e.Message;
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("DocStatus").Text = "Kiểm tra ngày thất bại (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
+
+            Button ocrBtn = Btn("DocOcrCheckButton");
+            if (ocrBtn != null)
+            {
+                ocrBtn.Click += delegate
+                {
+                    try
+                    {
+                        string exePath = ocrEngine.ResolveExecutablePath();
+                        string tessdataDir = ocrEngine.ResolveTessdataDirectory(exePath, TesseractOcrEngine.DefaultLanguage);
+                        Get<TextBlock>("DocStatus").Text = String.Format(
+                            "Tesseract OCR sẵn sàng ({0}). Tệp thực thi: {1} · Thư mục tessdata: {2}",
+                            TesseractOcrEngine.DefaultLanguage,
+                            exePath,
+                            tessdataDir);
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("DocStatus").Text = "Tesseract OCR chưa sẵn sàng: " + e.Message;
+                    }
+                };
+            }
         }
 
         void UpdateOnlinePolicyDisplay()
@@ -560,6 +960,7 @@ namespace Automation.Bootstrap
                         RefreshCatalogList();
                         UpdateOnlinePolicyDisplay();
                         RefreshKnowledgeResults(Get<TextBox>("KnowledgeQuery").Text);
+                        LoadAndRefreshPersonalTasks();
                         CheckUnfinishedRunRecovery();
                         Get<TextBlock>("BackupStatus").Text = "Đã khôi phục sao lưu thành công (đã xác minh SHA-256) từ: " + selectedBackupDir;
                     }
@@ -573,6 +974,184 @@ namespace Automation.Bootstrap
                     }
                 };
             }
+
+            BindPersonalTasksAndScheduler();
+        }
+
+        void BindPersonalTasksAndScheduler()
+        {
+            LoadAndRefreshPersonalTasks();
+
+            Button addBtn = Btn("AddTaskButton");
+            if (addBtn != null)
+            {
+                addBtn.Click += delegate
+                {
+                    try
+                    {
+                        string title = (Get<TextBox>("TaskTitleInput").Text ?? "").Trim();
+                        string trigger = (Get<TextBox>("TaskTriggerInput").Text ?? "").Trim();
+                        if (String.IsNullOrWhiteSpace(title))
+                        {
+                            Get<TextBlock>("SchedulerStatus").Text = "Vui lòng nhập tên việc cá nhân trước khi thêm.";
+                            return;
+                        }
+
+                        TriggerKind kind = String.IsNullOrWhiteSpace(trigger) ? TriggerKind.Manual : TriggerKind.Time;
+                        var task = new PersonalTask
+                        {
+                            Id = "task-" + Guid.NewGuid().ToString("N"),
+                            Title = title,
+                            DueAtUtc = DateTime.UtcNow.AddDays(1),
+                            TriggerKind = kind,
+                            TriggerValue = kind == TriggerKind.Manual ? null : trigger,
+                            NeedsUi = false
+                        };
+
+                        taskSchedulerService.Register(task);
+                        if (sqliteV2Store != null)
+                        {
+                            sqliteV2Store.SavePersonalTask(task);
+                            LoadAndRefreshPersonalTasks();
+                            Get<TextBlock>("SchedulerStatus").Text = String.Format(
+                                "Đã lưu việc \"{0}\" (lịch: {1}) vào bảng personal_task (SQLite v2).",
+                                task.Title,
+                                task.TriggerValue ?? "Thủ công");
+                        }
+                        else
+                        {
+                            personalTasks.Add(task);
+                            RenderPersonalTasksList();
+                            Get<TextBlock>("SchedulerStatus").Text = String.Format(
+                                "Cảnh báo: SQLite v2 chưa sẵn sàng, chỉ lưu tạm việc \"{0}\" trong phiên hiện tại.",
+                                task.Title);
+                        }
+                        Get<TextBox>("TaskTitleInput").Text = "";
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("SchedulerStatus").Text = "Thêm việc cá nhân thất bại (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
+
+            Button postponeBtn = Btn("PostponeTaskButton");
+            if (postponeBtn != null)
+            {
+                postponeBtn.Click += delegate
+                {
+                    try
+                    {
+                        ListBox list = Get<ListBox>("PersonalTasksList");
+                        int idx = list != null ? list.SelectedIndex : -1;
+                        if (idx < 0 || idx >= personalTasks.Count)
+                        {
+                            Get<TextBlock>("SchedulerStatus").Text = "Vui lòng chọn một việc cá nhân trong danh sách để dời hạn.";
+                            return;
+                        }
+
+                        PersonalTask selected = personalTasks[idx];
+                        DateTime baseDue = selected.DueAtUtc.HasValue ? selected.DueAtUtc.Value : DateTime.UtcNow;
+                        PersonalTask updated = taskSchedulerService.PostponePersonalDueDate(selected.Id, baseDue.AddDays(1));
+                        if (sqliteV2Store != null)
+                            sqliteV2Store.SavePersonalTask(updated);
+
+                        LoadAndRefreshPersonalTasks();
+                        string dueDisplay = updated.DueAtUtc.HasValue
+                            ? updated.DueAtUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
+                            : "Chưa đặt";
+                        Get<TextBlock>("SchedulerStatus").Text = String.Format(
+                            "Đã dời hạn cá nhân \"{0}\" sang {1} (giữ nguyên lịch chạy: {2}).",
+                            updated.Title,
+                            dueDisplay,
+                            updated.TriggerValue ?? "Thủ công");
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("SchedulerStatus").Text = "Dời hạn thất bại (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
+
+            schedulerTimer = new DispatcherTimer();
+            schedulerTimer.Interval = TimeSpan.FromSeconds(30);
+            schedulerTimer.Tick += delegate { PollScheduledTasks(); };
+            schedulerTimer.Start();
+        }
+
+        void LoadAndRefreshPersonalTasks()
+        {
+            if (sqliteV2Store != null)
+            {
+                try
+                {
+                    IReadOnlyList<PersonalTask> saved = sqliteV2Store.ListPersonalTasks();
+                    personalTasks.Clear();
+                    for (int i = 0; i < saved.Count; i++)
+                    {
+                        PersonalTask task = saved[i];
+                        personalTasks.Add(task);
+                        taskSchedulerService.Register(task);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+            RenderPersonalTasksList();
+        }
+
+        void RenderPersonalTasksList()
+        {
+            ListBox list = Get<ListBox>("PersonalTasksList");
+            if (list == null) return;
+
+            var lines = new List<string>();
+            for (int i = 0; i < personalTasks.Count; i++)
+            {
+                PersonalTask task = personalTasks[i];
+                string dueText = task.DueAtUtc.HasValue
+                    ? task.DueAtUtc.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
+                    : "Chưa đặt";
+                string triggerText = task.TriggerKind == TriggerKind.Manual
+                    ? "Thủ công"
+                    : (task.TriggerValue ?? "");
+                lines.Add(String.Format("{0} · Lịch chạy: {1} · Hạn cá nhân: {2}", task.Title, triggerText, dueText));
+            }
+            if (lines.Count == 0)
+                lines.Add("Chưa có việc cá nhân nào trong SQLite v2.");
+            list.ItemsSource = lines;
+        }
+
+        void PollScheduledTasks()
+        {
+            DateTime nowLocal = DateTime.Now;
+            string hhmm = nowLocal.ToString("HH:mm", CultureInfo.InvariantCulture);
+            string occurrence = nowLocal.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " " + hhmm;
+
+            for (int i = 0; i < personalTasks.Count; i++)
+            {
+                PersonalTask task = personalTasks[i];
+                if (task.TriggerKind != TriggerKind.Time) continue;
+                if (!String.Equals((task.TriggerValue ?? "").Trim(), hhmm, StringComparison.Ordinal)) continue;
+
+                TaskDispatchResult dispatch = taskSchedulerService.TryTrigger(task.Id, occurrence);
+                TextBlock statusBlock = Get<TextBlock>("SchedulerStatus");
+                if (statusBlock == null) continue;
+
+                if (dispatch.Status == TaskDispatchStatus.Dispatched)
+                {
+                    statusBlock.Text = String.Format(
+                        "Lịch nền M11 đã kích hoạt \"{0}\" lúc {1} (Mã phiên: {2}).",
+                        task.Title, hhmm, dispatch.RunId);
+                }
+                else if (dispatch.Status == TaskDispatchStatus.DeferredLocked)
+                {
+                    statusBlock.Text = String.Format(
+                        "Lịch nền M11 tạm hoãn \"{0}\" lúc {1} vì máy đang khóa màn hình.",
+                        task.Title, hhmm);
+                }
+            }
         }
 
         bool TryAcquireLease(string holderId)
@@ -584,11 +1163,9 @@ namespace Automation.Bootstrap
 
         void ReleaseActiveLease()
         {
-            if (activeLease != null)
-            {
-                activeLease.Dispose();
-                activeLease = null;
-            }
+            DesktopLeaseToken lease = Interlocked.Exchange(ref activeLease, null);
+            if (lease != null)
+                lease.Dispose();
         }
 
         void Config(bool save)
