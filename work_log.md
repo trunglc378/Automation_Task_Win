@@ -22,3 +22,9 @@ Windows PowerShell báo AuthorizationManager check failed khi gọi script. Khô
 ### Lược đồ và bàn giao
 
 Lược đồ mới trong [Báo cáo 4](.docs/Bao%20cao%204/Report4_SDS_VIE.md) là đề xuất cho bản sao thử. Không áp dụng upgrade-v2.sql lên kho đang vận hành. Bản TXT chỉ đọc user_version = 1. Trước khi cho phép nhiều lần ghi mỗi bản ghi, cần lưu bằng chứng theo từng bước, kiểm tra đối chiếu sau khởi động lại và thử ngắt ở mọi biên giao dịch.
+
+## 15/12/2026 · Triển khai lõi SATW 2.0 (P0–P4)
+- **Người thực hiện**: Agent chính (Antigravity)
+- **Phạm vi**: P0 (kiểm chứng SQLite v2 trên bản sao, lập tài liệu tiến độ), P1 (M01–M04, M05 cơ bản, M12), P2 (M05–M07, M11, sao lưu), P3 (M08–M10), P4 (kịch bản đóng gói offline `tools/package-offline.ps1`).
+- **Lệnh kiểm tra**: `.\build.ps1 -Test` → **60/60 PASS** (0 lỗi biên dịch).
+- **Giới hạn**: Chưa có binary `tesseract.exe`, `.NET SDK`, `iscc` trên máy hiện tại để tạo bộ cài Inno Setup và chạy nghiệm thu máy sạch.

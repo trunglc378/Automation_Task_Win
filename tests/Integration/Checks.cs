@@ -133,5 +133,8 @@ class Checks
         await CheckNonFinalWrite(store, adapter.CreateSpec("non-final"));
         await DocumentChecks.Run();
         await InterruptionChecks.Run(dir);
+        P1Checks.Run(dir, Check);
+        P2Checks.Run(dir, Check);
+        P3Checks.Run(Check);
     }
 }
