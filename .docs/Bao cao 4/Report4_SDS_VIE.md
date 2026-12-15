@@ -1,43 +1,76 @@
-# BÁO CÁO DỰ ÁN — REPORT 4
-# TÀI LIỆU THIẾT KẾ PHẦN MỀM (SDS)
+# SATW · Báo cáo 4 — Thiết kế phần mềm
 
-**Dự án Phần mềm tự động hóa công việc trên Windows**
+**Phiên bản 2.0 · 15/12/2026 · Dự thảo sau tích hợp SACD**
 
-| Thuộc tính | Nội dung |
-| --- | --- |
-| Tên làm việc | Trợ lý tự động hóa máy tính |
-| Phiên bản / ngày | 1.0 dự thảo / 13-12-2026 |
-| Đầu vào | Báo cáo 3 SRS 1.0; yêu cầu phần mềm; ngữ cảnh dự án và kế hoạch M1–M6 |
-| Phạm vi | Kiến trúc, thiết kế chi tiết, dữ liệu, giao diện, truy vết và kế hoạch kiểm chứng |
-| Sử dụng | Bàn giao cho người phát triển để thực hiện PoC và cho người rà soát để đối chiếu FR, BR, NFR |
-| Trạng thái | Thiết kế mục tiêu, chờ kết quả PoC và quyết định phụ thuộc. Đã kiểm tra DDL độc lập trong bộ nhớ. Các ca kiểm chứng sản phẩm chưa chạy. |
+Căn cứ [yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md) và [Báo cáo 1](../Bao%20cao%201/Report1_Gioi_thieu.md). Phạm vi mới dùng 12 mô-đun, 8 tình huống, 34 FR, 13 BR và 15 NFR. Các tiêu chí mô tả hành vi cần kiểm chứng.
 
-## Mục lục
+SATW là ứng dụng desktop cá nhân cho Windows. Người dùng chuẩn bị đầu vào, thiết kế hoặc chọn quy trình, quan sát lần chạy và đối chiếu tác động trước khi tiếp tục. Mỗi cài đặt dùng hồ sơ Windows hiện hành. Nguồn nghiệp vụ dùng các trường và mẫu có thể cấu hình; SATW tiếp nhận các năng lực dùng chung của SACD trong cùng ứng dụng. Luồng trình ký, điều hành nhiều máy, phân quyền tổ chức và chuyển hồ sơ giữa hai máy nằm ngoài phạm vi. Kho kiến thức, OCR bằng CPU, báo cáo và lập lịch được thiết kế để hoạt động cục bộ. AI trực tuyến là tùy chọn theo cấu hình, quyền và hạn mức; môi trường cục bộ dùng mô hình nhận dạng ký tự Tesseract Việt/Anh.
 
-- I. Nhật ký thay đổi
-- II. Thiết kế phần mềm
-  - 1. Thiết kế tổng thể
-  - 2. Thiết kế chi tiết theo chức năng
-  - 3. Đặc tả lớp và hợp đồng
-  - 4. Đặc tả giao diện và thiết kế khác
-  - 5. Truy vết và kiểm chứng
-- Tài liệu tham khảo
+Tài liệu này phục vụ triển khai, rà soát hợp đồng và thiết kế kiểm thử. Kiến trúc mục tiêu dựa trên [Ngữ cảnh dự án v2.0](../PROJECT_CONTEXT.md), [quy tắc phối hợp](../MULTI_AGENT.md), [SRS](../Bao%20cao%203/Report3_SRS_VIE.md) và [yêu cầu hợp nhất](../Yeu%20cau%20phan%20mem.md). Các mục 1–4 mô tả kiến trúc mục tiêu của lõi, mục 5 truy vết đến kiểm chứng và mục 6 mô tả chức năng bổ sung. Phần dưới ghi rõ phạm vi đang có trong mã.
 
-## I. Nhật ký thay đổi
+## Hiện trạng bản thử TXT
 
-| Ngày | Bản | Loại | Phụ trách | Nội dung |
-| --- | --- | --- | --- | --- |
-| 13-12-2026 | 1.0 | A | Vai trò Kiến trúc | Khởi tạo SDS theo SRS 1.0, bổ sung sơ đồ, hợp đồng thực thi, dữ liệu cục bộ và bản thiết kế SCR-01–06. |
+| Thành phần | Hành vi đọc được từ mã | Phạm vi thiết kế còn cần triển khai hoặc kiểm chứng |
+|---|---|---|
+| WPF và cấu hình cục bộ | `Desktop` nạp `WorkflowsView.xaml`. Chọn nhiều TXT, lưu/mở điều kiện tìm kiếm dạng `.satw`, chọn thư mục kết quả mới, chạy liên tục, tạm dừng, tiếp tục hoặc dừng. Snapshot lên luồng UI và bị bỏ nếu khác mã phiên hoặc có số thứ tự cũ. | SCR-01–12 là giao diện mục tiêu. Bản thử dùng một cửa sổ. `.satw` hiện lưu chuỗi tìm kiếm, định dạng workflow OpenRPA và gói FR-18 thuộc thiết kế. |
+| Xử lý TXT | `TextBatchAdapter` dùng quy trình cố định `local.text.check` phiên bản `1`, đọc UTF-8 mức tối đa 16 MiB/tệp, ghi một tệp kết quả đánh số cho mỗi đầu vào, kèm tên gốc và nhãn Đạt/Không đạt. | Giá trị `1` là định danh phiên bản của adapter mẫu. Xác minh băm nội dung cho định nghĩa OpenRPA, Excel/CSV/JSON và các kết nối khác cần adapter tương ứng. |
+| Thực thi và SQLite | Điều phối kiểm workflow qua cổng, giữ khóa trong một instance, commit dấu trước ghi và ghi kết quả riêng. SQLite lưu phiên, bản ghi và event v1 tại thư mục kết quả đã chọn. Mở phiên cũ qua lõi chỉ trả snapshot. | Phục hồi có kiểm chứng qua lần khởi động, quyền độc quyền toàn desktop, hotkey và nhả đầu vào Windows thuộc thiết kế. Các tệp dữ liệu v2 và migration thuộc mục 6.3. |
+| OCR và Online | Có `DocumentService`, cổng đọc/render và cổng OCR, cùng `OnlinePolicy` có kiểm quyền và thế hệ. Bản thử TXT ghép `TargetGuard` với probe rỗng và khởi tạo điều phối không có chính sách Online. | PDFium, PdfPig, Tesseract thực, nhận diện Windows, connector, nhà cung cấp AI, kho kiến thức, báo cáo, lịch và sao lưu cần triển khai/kiểm chứng theo P0–P4. |
 
-A là bổ sung, M là sửa đổi, D là xóa.
+Build hiện tại dùng `build.ps1` ở gốc để biên dịch C# 5, x64 trên .NET Framework 4.8, đóng gói tài nguyên XAML và DDL v1 vào ứng dụng thử. Phương án runtime cho OpenRPA và đóng gói offline vẫn chịu cổng P0. Mô tả này dựa trên rà soát mã; các minh chứng build, chạy thử và nghiệm thu thuộc báo cáo kiểm thử.
 
-## II. Thiết kế phần mềm
+Trong bản thử hiện tại, một bước có `HasExternalEffect=true` phải là bước cuối của bản ghi. Bộ điều phối từ chối định nghĩa vi phạm trước khi tạo phiên. Lệnh gọi bước riêng và đối chiếu không được bỏ qua điều kiện này. Muốn hỗ trợ nhiều lần ghi phải bổ sung khóa theo từng bước và bằng chứng phục hồi độc lập. Xem [nhật ký triển khai và kiểm thử](../../work_log.md).
+
+### Các lớp tham gia lượt chạy TXT
+
+![Phụ thuộc trong bản thử TXT](diagrams/Runtime.svg)
+
+Trang Runtime trong [nguồn draw.io sáu trang](diagrams/SDS.drawio) thể hiện cổng chính của luồng tệp. TextBatchAdapter thực hiện IWorkflowAdapter và cung cấp probe rỗng. LocalFilePath kiểm đường dẫn ổ cục bộ, thành phần chuyển hướng và tên thiết bị trước thao tác tệp. Đây là kiểm tra tại thời điểm truy cập, không bảo đảm chống được thay đổi đường dẫn đồng thời từ tiến trình khác.
+
+![Các điểm xác nhận và đối chiếu](diagrams/Checkpoint.svg)
+
+Trang Checkpoint mô tả bước cuối. Mỗi lần ghi trạng thái bản ghi và sự kiện dùng chung giao dịch. Nếu tiến trình dừng trước khi lưu ảnh chụp phiên, phải kiểm lại trạng thái bản ghi. Số thứ tự tệp trong lô không thay thế khóa nghiệp vụ liên phiên.
+
+## Kiến trúc v2.0
+
+Các sơ đồ và hợp đồng lõi mục 1–4 mô tả UC-01–04. Mục 6 mở rộng thiết kế cho UC-05–08. Mã M01–M12 chỉ trách nhiệm trong cùng ứng dụng, không yêu cầu 12 dịch vụ hoặc máy chủ. Cùng một người có thể thiết kế và vận hành trên hồ sơ Windows của mình.
+
+| Mã | Thành phần | Trách nhiệm |
+|---|---|---|
+| M01 | Ghi thao tác | Ghi trong cửa sổ đã chọn. Sửa, xóa, chèn, nhóm, đổi thứ tự và tham số hóa thao tác. Không ghi mật khẩu. |
+| M02 | Thiết kế quy trình | Quản lý phiên bản, biến, điều kiện, vòng lặp, quy trình con, mẫu và gói xuất nhập. |
+| M03 | Bộ thực thi | Điều phối hàng đợi, từng bước, chạy thử, kiểm tra đích, thử lại, tiếp quản và phục hồi. Đây là đầu mối duy nhất cấp quyền điều khiển giao diện. |
+| M04 | Computer Use | Quan sát cửa sổ và trình duyệt, tìm phần tử, điều khiển chuột, phím, trang và tệp đính kèm theo quyền. Trả trạng thái đã quan sát cho M03. |
+| M05 | Kết nối dữ liệu | Đọc, ghi và ánh xạ Excel, CSV, JSON, TXT, SQLite, tệp, thư mục và clipboard. Email, website, API cần cấu hình riêng. Lọc, tách, ghép và tính toán. |
+| M06 | Tài liệu và OCR | Đọc PDF, ảnh, DOCX và bảng. Trích trường theo mẫu hoặc Regex, sửa và đối chiếu. Đổi tên, phân loại, in, điền mẫu và xuất Word, Excel, PDF. |
+| M07 | Kho kiến thức | Quản lý chủ đề, phiên bản, nguồn, câu hỏi, đáp án và trạng thái xác minh. Tìm kiếm toàn văn, gần đúng, lọc trùng và xuất nhập. |
+| M08 | Nhà cung cấp AI | Quản lý từng dịch vụ, phương thức kết nối, hạn mức, chi phí, dữ liệu được gửi và lỗi. |
+| M09 | AI Agent | Chuyển yêu cầu thành kế hoạch có thể xem và sửa. Đề xuất hành động qua M03, lưu quy trình sau kiểm tra. |
+| M10 | Trợ lý học tập | Tiếp nhận câu hỏi, tìm và đối chiếu đáp án, điền hoặc đề xuất theo chế độ, chờ người dùng khi có ngoại lệ. |
+| M11 | Công việc và lập lịch | Việc cá nhân, ưu tiên, hạn, nhắc việc, kích hoạt theo giờ hoặc tệp mới, theo dõi và thống kê tiến độ. |
+| M12 | Hệ thống | Cấu hình cá nhân, phím tắt, bảo mật, Online, quyền kết nối, nhật ký, sao lưu, phục hồi, quản lý mở rộng và cập nhật ngoại tuyến. |
+
+```mermaid
+flowchart TD
+    A["M01 · Ghi"] --> B["M02 · Thiết kế"]
+    C["M11 · Lịch"] --> D["M03 · Điều phối"]
+    B --> D
+    H["M08 · Nhà cung cấp"] --> I["M09 · Kế hoạch"]
+    I --> B
+    K["M07 · Kho"] --> L["M10 · Luyện tập"]
+    L --> D
+    J["M12 · Quyền và nhật ký"] --> D
+    J --> H
+    D --> E["M04 · Desktop"]
+    D --> F["M05 · Dữ liệu"]
+    F --> G["M06 · Tài liệu"]
+```
 
 ### 1. Thiết kế tổng thể
 
 #### 1.1. Kiến trúc phần mềm
 
-Ứng dụng desktop chạy trên Windows. Người thiết kế ghi và sửa quy trình OpenRPA. Người vận hành chọn bộ dữ liệu, chạy, theo dõi, tiếp quản hoặc đối chiếu kết quả. Mỗi desktop có tối đa một phiên sở hữu quyền phát thao tác tại một thời điểm. PDF/OCR và bộ dữ liệu bảng chạy tại máy. Connector và AI nằm sau cổng kiểm quyền online.
+Trong kiến trúc mục tiêu, ứng dụng desktop chạy trên Windows. Người thiết kế ghi và sửa quy trình OpenRPA. Người vận hành chọn bộ dữ liệu, chạy, theo dõi, tiếp quản hoặc đối chiếu kết quả. Mỗi desktop có tối đa một phiên sở hữu quyền phát thao tác tại một thời điểm. PDF/OCR và bộ dữ liệu bảng chạy tại máy. Connector và AI nằm sau cổng kiểm quyền online.
 
 ```mermaid
 flowchart TB
@@ -131,6 +164,8 @@ Khi lưu workflow, chuẩn bị tệp mới tại vùng cục bộ, xác minh n�
 Khóa duy nhất `(run_id, item_key)` khử trùng hàng tiến độ trong một phiên. Chống ghi trùng tại đích và giữa hai phiên dựa vào khóa nghiệp vụ và bằng chứng ở đích. Bộ thực thi lưu từng điểm xác nhận quan trọng vào lịch sử, khôi phục ngân sách retry từ dấu vết thuộc đúng phiên, bản ghi và bước. Khi thiếu bằng chứng về số lượt hoặc kết quả, yêu cầu đối chiếu thủ công trước lần phát kế tiếp.
 
 ### 2. Thiết kế chi tiết theo chức năng
+
+Các trình tự UC-01–04 ở mục này đặc tả thiết kế mục tiêu. Bản thử TXT hiện thực một nhánh đọc tệp và ghi kết quả cục bộ qua cổng thực thi.
 
 #### 2.1. Sơ đồ lớp cốt lõi
 
@@ -258,6 +293,8 @@ sequenceDiagram
 
 ### 3. Đặc tả lớp và hợp đồng
 
+Bảng giữ ánh xạ kiến trúc mục tiêu. Xem chữ ký thực tế, các cổng đã có và các lớp còn dự kiến trong [phụ lục hợp đồng lớp](classes.md).
+
 Các chữ ký mô tả thiết kế mục tiêu. Kết quả đặt trong DTO bất biến có mã kết quả và thông tin đã lọc. `CancellationToken` truyền qua tác vụ dài. Lệnh hủy ngăn việc mới. Đối với bước có thể đã phát, lưu kết quả theo bằng chứng với thời hạn ghi nhật ký riêng. [Chữ ký và kiểu dữ liệu](classes.md).
 
 | Gói / lớp | Dữ liệu và phụ thuộc | Phương thức | Hợp đồng kết quả và lỗi |
@@ -283,6 +320,8 @@ Các chữ ký mô tả thiết kế mục tiêu. Kết quả đặt trong DTO b
 | Nhật ký → Người xem | Tách chứng cứ tối thiểu đã lọc khỏi dữ liệu thô và bí mật. Định dạng/projection hiển thị áp dụng chính sách DEC-07. |
 
 ### 4. Đặc tả giao diện và thiết kế khác
+
+Mã SCR và hình minh họa mô tả thiết kế mục tiêu. Một cửa sổ WPF hiện gộp thao tác chọn TXT, cấu hình tìm kiếm, điều khiển và trạng thái phiên.
 
 Hình SCR minh họa bố cục mục tiêu. Các chức năng, trạng thái và quyền được xác định bằng đặc tả bên dưới và SRS §1.4. [Tệp thiết kế giao diện Figma](https://www.figma.com/design/swUcYW7eEZAldoN32k2zPw).
 
@@ -347,7 +386,7 @@ Bộ cài offline cần đủ phụ thuộc, mô hình OCR và manifest phiên b
 
 #### 5.1. Ma trận yêu cầu chức năng
 
-Mã UC, BR, AC và TC theo SRS. Tất cả TC bên dưới ở trạng thái **Chưa chạy**.
+Mã UC, BR, AC và TC theo SRS. Ma trận mô tả kế hoạch kiểm chứng; xem [Báo cáo 5](../Bao%20cao%205/Report5.0_Test_Documentation.md) để đối chiếu kết quả đã ghi cho từng môi trường thử. Các phép thử TXT chỉ xác nhận hành vi trong phạm vi bản thử.
 
 | FR | UC / quy tắc | Thành phần / dữ liệu | UI | AC / TC |
 | --- | --- | --- | --- | --- |
@@ -369,8 +408,22 @@ Mã UC, BR, AC và TC theo SRS. Tất cả TC bên dưới ở trạng thái **C
 | FR-16 Phục hồi và đối chiếu | UC-03; BR-04/06/08 | RunRepository, `record.proof`, `event` và khóa đối chiếu | SCR-05 | AC-16 / TC-16 |
 | FR-17 Hàng đợi và quy trình con | UC-01; một tác vụ/desktop | ExecutionCoordinator, WorkflowAdapter, `run`/`event`; DEC-09 | SCR-01 | AC-17 / TC-17 |
 | FR-18 Gói chia sẻ | UC-01; NFR-02 | WorkflowAdapter, manifest JSON, chỉ mục `workflow`; DEC-09 | SCR-01 | AC-18 / TC-18 |
-| FR-19 Công tắc online và connector | UC-04; BR-06, I.8 | OnlinePolicy, ConnectorGateway, `setting`/`request`/`event` | SCR-06 | AC-19 / TC-19 |
-| FR-20 AI đề xuất/thực thi qua quyền | UC-04; BR-01/02, I.8 | OnlinePolicy, ConnectorGateway, ExecutionCoordinator, `run`/`request` | SCR-06 | AC-20 / TC-20 |
+| FR-19 Công tắc online và connector | UC-04; BR-06, SRS §3.8 | OnlinePolicy, ConnectorGateway, `setting`/`request`/`event` | SCR-06 | AC-19 / TC-19 |
+| FR-20 AI đề xuất/thực thi qua quyền | UC-04; BR-01/02, SRS §3.8 | OnlinePolicy, ConnectorGateway, ExecutionCoordinator, `run`/`request` | SCR-06 | AC-20 / TC-20 |
+| FR-21 | UC-01–UC-08 | ProfileStore | SCR-01 | TC-30 |
+| FR-22 | UC-05 | DocumentIntake | SCR-07 | TC-31 |
+| FR-23 | UC-05, UC-06 | TemplateRenderer | SCR-07 | TC-32 |
+| FR-24 | UC-06 | ReportBuilder | SCR-08 | TC-33 |
+| FR-25 | UC-07 | KnowledgeStore | SCR-09 | TC-34 |
+| FR-26 | UC-04, UC-07 | ProviderRouter | SCR-06 | TC-35 |
+| FR-27 | UC-04, UC-07 | ConsentPolicy | SCR-06 | TC-36 |
+| FR-28 | UC-04 | PlanValidator | SCR-06 | TC-37 |
+| FR-29 | UC-07 | AnswerResolver | SCR-10 | TC-38 |
+| FR-30 | UC-07 | SubmissionGuard | SCR-10 | TC-39 |
+| FR-31 | UC-08 | TaskSchedulerService | SCR-11 | TC-40 |
+| FR-32 | UC-01, UC-08 | DesktopLease | SCR-04 | TC-41 |
+| FR-33 | UC-05, UC-08 | BackupService | SCR-12 | TC-42 |
+| FR-34 | UC-05 | SessionConnector | SCR-07 | TC-43 |
 
 #### 5.2. Đối chiếu yêu cầu phi chức năng
 
@@ -387,38 +440,150 @@ Mã UC, BR, AC và TC theo SRS. Tất cả TC bên dưới ở trạng thái **C
 | NFR-09 Triển khai | TC-27 | Cài mới và nâng cấp offline, mở workflow cũ, kiểm manifest. |
 | NFR-10 Kiểm toán | TC-28 | So DB với ba phiên mẫu offline/online/mất mạng, kiểm chế độ theo sự kiện. |
 | NFR-11 Nguồn mở | TC-29 | Đối chiếu phiên bản, giấy phép và commit đã đóng gói. |
+| NFR-12 | QA-12 | Kiểm tra bộ cài và chạy OCR bằng CPU khi ngắt mạng. |
+| NFR-13 | QA-13 | Đối chiếu dấu tiếng Việt, ngày, số và mã có số 0 đầu. |
+| NFR-14 | QA-14 | Thay nhà cung cấp thử nghiệm, kiểm tra quyền và nhật ký không lộ khóa. |
+| NFR-15 | QA-15 | Kiểm tra gói xuất, nhật ký và khôi phục trên kho thử. |
 
-#### 5.3. Kiểm tra DDL độc lập
+#### 5.3. Quyết định triển khai
 
-Đã thực thi DDL với SQLite 3.53.4 trên cơ sở dữ liệu trong bộ nhớ. `integrity_check` trả `ok` và `foreign_key_check` trả 0 vi phạm. Các phép ghi thử xác nhận SQLite chặn bản ghi trùng theo phiên, `CONFIRMED` thiếu bằng chứng, tham chiếu chéo phiên ở `field`/`event` và `STOPPED` thiếu `ended_at`. Sau khi đổi trạng thái bản ghi từ PENDING sang IN_FLIGHT rồi thực hiện ROLLBACK, truy vấn trả về PENDING. Bằng chứng này áp dụng cho lược đồ khởi tạo. Các phép kiểm runtime, điều phối, giao diện, I/O và TC-01–TC-29 ở trạng thái chưa chạy.
-
-Kiểm tra nguồn trường đã chặn bốn trường hợp sai gồm tài liệu thiếu số trang, thiếu vùng, vùng rỗng và số trang xuất hiện khi không có tài liệu. Hai bản ghi hợp lệ đã lưu được gồm trường từ trang 1 có vùng [0,0,1,1] và trường CSV không có tài liệu, trang hoặc vùng. Dịch vụ đọc tài liệu còn phải kiểm tra hình học của vùng tại thời điểm triển khai.
-
-#### 5.4. Quyết định mở và điều kiện bàn giao
-
-| Quyết định | Ảnh hưởng thiết kế và bằng chứng còn cần |
-| --- | --- |
-| DEC-01 | Tên sản phẩm chính thức và tên viết tắt cho tiêu đề UI, cài đặt và tài liệu. |
+| Mã | Quyết định hoặc việc cần chốt |
+|---|---|
+| DEC-01 | Dùng SATW · Trợ lý tự động hóa máy tính trong bộ tài liệu v2.0. |
 | DEC-02 | Windows/CPU/quyền/DPI/đa màn hình. Ma trận đích cần chốt trước chạy TC-21/25/27. |
 | DEC-03 | Ứng dụng đích, workflow đại diện, khóa đối chiếu và tiêu chí bằng chứng đã ghi/chưa ghi. Cần cho FR-06/07/16. |
 | DEC-04 | Bộ PDF/ảnh, danh sách trường, quy tắc và cách xử lý trang lỗi trong lô. Cần cho FR-10–12. |
-| DEC-05 | Lập lịch, kích hoạt theo tệp, chạy khi khóa máy hoặc khi vắng người. Thuộc phần mở rộng. |
+| DEC-05 | FR-31 thuộc P2. Khi khóa máy, tác vụ UI phải chờ. Cần chốt cách xử lý lịch bị lỡ và tệp chưa ghi xong. |
 | DEC-06 | Danh sách connector/AI, quyền gửi loại dữ liệu, hành vi idempotency và phạm vi plugin/script/trình duyệt/tiến trình con. Cần cho FR-19/20. |
 | DEC-07 | Quyền màn hình và dữ liệu, lưu, xóa và thời hạn lưu ảnh/OCR/log. Cần trước khi vận hành với dữ liệu thực. |
 | DEC-08 | RAM đỉnh, tốc độ và độ chính xác OCR trước sửa, độ trễ UI/dừng và quy mô lô đo trên máy và bộ mẫu đã chọn. |
-| DEC-09 | Phân kỳ công bố hàng đợi FR-17 và gói chia sẻ FR-18. |
+| DEC-09 | FR-17 và FR-18 thuộc phạm vi. Chốt phiên bản phát hành sau khi kiểm hàng đợi và gói thiếu phụ thuộc. |
 
-Đầu ra PoC cần có commit/runtime, kết quả build và phát lại trên ứng dụng mẫu, dấu vết khi đổi cửa sổ, bằng chứng quanh mỗi ranh giới ghi, báo cáo OCR theo trang và manifest cài đặt offline. Thử online sau khi có phạm vi được duyệt với bộ đếm tại dịch vụ mẫu và các tình huống tắt online, mất mạng, hủy và bật lại. Các ngưỡng định lượng chờ đo môi trường DEC-08.
+## 6. Thiết kế bổ sung
 
-## Tài liệu tham khảo
+Các lớp dịch vụ và màn hình ở mục này là hợp đồng mục tiêu. Việc có bảng trong DDL hoặc phép thử lược đồ chỉ xác nhận phần dữ liệu được kiểm.
 
-1. [Báo cáo 3 — Đặc tả yêu cầu phần mềm](../Bao%20cao%203/Report3_SRS_VIE.md)
-2. [Yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md)
-3. [Ngữ cảnh dự án](../PROJECT_CONTEXT.md)
-4. [Báo cáo 2 — Kế hoạch quản lý dự án](../Bao%20cao%202/Report2_Project_Management_Plan_VIE.md)
-5. [Phối hợp các vai trò](../MULTI_AGENT.md) và [Vai trò kiến trúc](../agents/architecture.md)
-6. [Mẫu Report 4 — Software Design Specification](https://chatgpt.com/library?file_id=libfile_3895a2972604819191b96e33f038300c) và [mẫu SDS Markdown](https://chatgpt.com/library?file_id=libfile_4e5552865dc881919180444325938663) — tham khảo khung trình bày.
+### 6.1. Giao diện và hợp đồng
 
+| Màn hình | Lệnh và dữ liệu | Phản hồi khi có ngoại lệ |
+|---|---|---|
+| SCR-07 Tiếp nhận | DocumentIntake tạo bản làm việc theo mã nguồn, TemplateRenderer nhận trường đã duyệt và phiên bản mẫu. SessionConnector chỉ dùng phiên đã đăng nhập. | Giữ nguyên bản gốc. Trùng tên sinh hậu tố. Phiên hết hạn yêu cầu người dùng đăng nhập lại. |
+| SCR-08 Báo cáo | ReportBuilder nhận kỳ, đơn vị, chỉ tiêu và khóa nguồn, trả bản nháp cùng tập đóng góp. | Khác đơn vị tách nhóm. Bản trùng khác giá trị chờ soát. Tồn lấy cuối kỳ. Tỷ lệ tính từ tổng, mẫu 0 không tính. |
+| SCR-09 Kho | KnowledgeStore ghi phiên bản theo câu hỏi chuẩn hóa và nguồn. Tìm theo văn bản và lọc trạng thái xác minh. | Hai nguồn trái nhau cùng hiển thị. Không ghi đè theo vị trí đáp án. |
+| SCR-10 Luyện tập | AnswerResolver trả nội dung, căn cứ và xung đột. SubmissionGuard kiểm quyền nền tảng, chế độ và kết quả trước đó. | Suggest chỉ hiển thị, Manual dừng trước nộp. Auto còn thiếu điều kiện phải chờ. |
+| SCR-11 Lịch | TaskSchedulerService sinh khóa lần kích hoạt từ lịch hoặc phiên bản tệp. DesktopLease xin quyền qua M03. | Khóa máy hoặc bận thì chờ. Tệp chưa ổn định chưa được xử lý. Hạn việc không tự phát sinh lượt chạy. |
+| SCR-12 Sao lưu | BackupService tạo ảnh chụp nhất quán của kho và tệp, kèm phiên bản, kích thước và SHA-256. | Khôi phục vào vùng tạm. Kiểm đường dẫn, toàn vẹn và FK trước khi đổi kho. Giữ bản cũ để quay lại. |
 
+SCR-01 nạp cấu hình từng hồ sơ bằng ProfileStore. SCR-06 cho chọn Web AI thủ công hoặc API. ProviderRouter mặc định ngân sách 0 và không tự chuyển nhà cung cấp. ConsentPolicy kiểm riêng văn bản, ảnh, tệp, thực thi và gửi cuối. Mỗi lần đổi quyền vô hiệu hóa giấy phép gửi cũ. Không truyền khóa hoặc kho cá nhân cho M09. PlanValidator chỉ nhận bước có trong danh mục, kiểm phụ thuộc và đánh dấu bước cần mạng trước khi lưu vào M02.
 
+### 6.2. Trình tự kích hoạt và phục hồi
 
+```mermaid
+sequenceDiagram
+    participant S as M11
+    participant R as M03
+    participant DB as SQLite
+    participant W as M04
+    S->>R: Mã việc và khóa kích hoạt
+    R->>DB: Tạo run và task_run cùng giao dịch
+    alt Trùng khóa
+        DB-->>R: Rollback và trả phiên cũ
+    else Cần giao diện
+        R->>W: Kiểm khóa máy, quyền và đích
+        alt Chưa sẵn sàng
+            R->>DB: Lưu chờ và lý do
+        else Đủ điều kiện
+            R->>DB: Ghi IN_FLIGHT trước thao tác
+            R->>W: Phát một lần
+            W-->>R: Bằng chứng hoặc chưa rõ
+            R->>DB: Ghi kết quả và sự kiện
+        end
+    else Chỉ xử lý tệp
+        R->>R: Chạy nền theo quyền tệp
+    end
+```
+
+Thiết kế mục tiêu của M03 dùng mutex có tên theo phiên desktop và hàng đợi nội bộ. Bản thử có khóa điều phối trong một instance và thực thi TXT nền. Khi mutex bị bỏ dở phải kiểm tra các lần ghi chưa xác nhận trước khi phát lại. Không giữ giao dịch SQLite trong lúc chờ giao diện hoặc gọi mạng. Khi dừng khẩn, khóa phát mới, nhả đầu vào do SATW giữ rồi ghi nhận tác động còn nghi vấn.
+
+### 6.3. ERD bổ sung và đề xuất nâng lược đồ
+
+```mermaid
+erDiagram
+    workflow o|--o{ personal_task : assigns
+    personal_task ||--o{ task_run : schedules
+    run ||--o| task_run : identifies
+    run ||--o{ record : processes
+    record ||--o| review_hold : pauses
+    record ||--o{ report_source : contributes
+    report_draft ||--o{ report_source : traces
+    knowledge_entry {
+        TEXT question_key PK
+        TEXT source_ref PK
+        INTEGER revision PK
+        TEXT answer
+        INTEGER verified
+    }
+```
+
+![Bảng và khóa ngoại bổ sung](diagrams/Extension.svg)
+
+Trang Extension dùng mũi tên từ khóa ngoại đến bảng cha. Quan hệ run → workflow được vẽ ở trang ERD lõi. Xem [từ điển và chỉ mục](database/Dictionary.md) và [SQL đề xuất](database/upgrade-v2.sql). SQL chỉ dành cho bản sao thử nghiệm. Trình đọc hiện tại từ chối user_version khác 1.
+
+Giữ [DDL khởi tạo v1](database/schema.sql) cho bản thử hiện tại. Đoạn dưới là thiết kế nâng cấp, chưa bật trong ứng dụng. Chỉ chạy trên bản sao đã xác nhận user_version = 1. Bật FK mỗi kết nối. Nếu lỗi, rollback và giữ kho trước nâng cấp. Kiểm phiên bản trình đọc trước khi thay kho.
+
+```sql
+PRAGMA foreign_keys = ON;
+BEGIN IMMEDIATE;
+CREATE TABLE personal_task (
+ id TEXT PRIMARY KEY NOT NULL, workflow_id TEXT REFERENCES workflow(id),
+ title TEXT NOT NULL CHECK(length(trim(title))>0), due_at TEXT,
+ trigger_kind TEXT NOT NULL CHECK(trigger_kind IN ('MANUAL','TIME','FILE')),
+ trigger_value TEXT, needs_ui INTEGER NOT NULL CHECK(needs_ui IN (0,1)),
+ CHECK(trigger_kind='MANUAL' OR length(trim(coalesce(trigger_value,'')))>0)
+);
+CREATE INDEX ix_task_due ON personal_task(due_at);
+CREATE TABLE task_run (
+ task_id TEXT NOT NULL REFERENCES personal_task(id),
+ occurrence TEXT NOT NULL, run_id TEXT NOT NULL UNIQUE REFERENCES run(id),
+ PRIMARY KEY(task_id,occurrence)
+);
+CREATE TABLE knowledge_entry (
+ question_key TEXT NOT NULL, source_ref TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0),
+ answer TEXT NOT NULL, verified INTEGER NOT NULL CHECK(verified IN (0,1)),
+ PRIMARY KEY(question_key,source_ref,revision)
+);
+CREATE TABLE report_draft (
+ id TEXT PRIMARY KEY NOT NULL, period_key TEXT NOT NULL, unit TEXT NOT NULL,
+ template_version TEXT NOT NULL
+);
+CREATE TABLE report_source (
+ draft_id TEXT NOT NULL REFERENCES report_draft(id), source_key TEXT NOT NULL,
+ record_id TEXT NOT NULL REFERENCES record(id), metric TEXT NOT NULL,
+ PRIMARY KEY(draft_id,metric,source_key)
+);
+CREATE INDEX ix_report_record ON report_source(record_id);
+CREATE TABLE review_hold (
+ record_id TEXT PRIMARY KEY NOT NULL REFERENCES record(id),
+ reason TEXT NOT NULL, created_at TEXT NOT NULL
+);
+PRAGMA user_version = 2;
+COMMIT;
+```
+
+Khóa nguồn báo cáo là định danh nghiệp vụ chuẩn hóa theo chỉ tiêu, không dùng tên tệp. Tạo bản nháp và toàn bộ dòng nguồn cùng một giao dịch. Với BR-11, review_hold là dấu chờ người dùng gắn với bản ghi. Khi có dấu chờ, UI vẫn hiển thị trạng thái ghi thực tế bên cạnh lý do. Xóa dấu chờ và ghi sự kiện sau khi xác minh. UNKNOWN không chuyển thành CONFIRMED chỉ vì người dùng đóng hộp thoại.
+
+Đã kiểm DDL trên SQLite 3.55.0 trong bộ nhớ, không có lỗi toàn vẹn hay FK. Hai nguồn khác nhau cùng tồn tại. Thử chèn trùng phiên bản, tham chiếu lượt chạy không tồn tại và lịch thiếu điều kiện đều bị từ chối. Chưa thử nâng cấp kho người dùng thật.
+
+### 6.4. Biên dữ liệu, giao dịch và ngoại lệ v2
+
+| Luồng | Dữ liệu vào và xử lý | Kết quả lưu hoặc ngoại lệ | Truy vết |
+|---|---|---|---|
+| Tiếp nhận và điền mẫu | Lấy nguồn từ tệp/chế độ nhập được cấp. Ghim phiên bản mẫu, ghi tham chiếu nguồn và SHA-256 để đối soát. Sinh tên bản làm việc từ trường đã duyệt, cấp tên riêng khi trùng. | Tệp gốc giữ nguyên. Thiếu trường bắt buộc thì chờ soát và chỉ rõ tệp/trang/vùng; tác vụ xuất dùng mẫu đã ghim. Với website/email, phiên hết hạn thì chuyển chờ đăng nhập của người dùng. | FR-22/23/34 · TC-31/32/43 |
+| Tổng hợp cá nhân | Input gồm kỳ, phạm vi, đơn vị, chỉ tiêu và khóa nguồn. Khử trùng theo khóa, tách đơn vị, chuyển xung đột giá trị sang soát. | Commit bản nháp và danh sách bản ghi đóng góp cùng nhau. Chọn số tồn ở cuối kỳ, tính tỷ lệ từ tổng tử/mẫu, hiển thị chưa tính khi mẫu 0. | FR-24 · TC-33 |
+| Kho kiến thức | Chuẩn hóa câu hỏi để tìm, giữ đáp án theo nội dung, nguồn, phiên bản và trạng thái xác minh. | Hai nguồn đối nghịch được truy ra đồng thời. Chọn một nguồn để xác minh tạo mốc mới, bảo toàn bản cũ và căn cứ. | FR-25 · TC-34 |
+| Dịch vụ và kế hoạch AI | M08 kiểm máy, chế độ, nhà cung cấp, quyền loại dữ liệu và ngân sách trước khi gửi. Web AI thủ công dùng phiên do người dùng mở. M09 nhận kế hoạch và kiểm bước, quyền, phụ thuộc, chế độ trước khi lưu/chạy. | Phí chưa rõ hoặc hạn mức 0 trong chế độ miễn phí thì dừng. Chuyển dịch vụ là quyết định có kiểm quyền mới. Kế hoạch offline nêu chính xác bước còn cần mạng. Nội dung đầu vào chỉ là dữ liệu, quyền luôn lấy từ cấu hình người dùng. | FR-26–28; BR-12 · TC-35–37 |
+| Trợ lý học tập | Chọn AI First, AI Verify hoặc Knowledge Only. Tách lựa chọn trả lời với việc điền/nộp. M03 kiểm lại câu hỏi, trạng thái đã điền và đích trước bước tác động. | Suggest hiển thị gợi ý, Manual chờ người nộp. Auto chờ nếu nền tảng không cho phép, thiếu quyền nộp, còn xung đột hoặc lần nộp trước chưa rõ. Đối chiếu theo nội dung đáp án khi thứ tự thay đổi. | FR-29/30 · TC-38/39 |
+| Lịch và tác vụ nền | Hạn việc độc lập với lịch kích hoạt. Dùng mã lần kích hoạt có tính lặp an toàn. Chờ tệp ổn định trước xử lý; bộ điều phối cấp quyền desktop sau kiểm máy và cửa sổ. | Một lần kích hoạt chỉ tạo một phiên. Khóa máy hoặc desktop bận thì tác vụ UI chờ. Tác vụ chỉ xử lý tệp đủ quyền có thể tiếp tục nền. | FR-31/32; BR-13 · TC-40/41 |
+| Hồ sơ và sao lưu | Dùng vùng dữ liệu cục bộ của hồ sơ Windows. Sao lưu bao gồm ảnh chụp kho nhất quán, tệp được phép và manifest phiên bản/băm. | Kiểm tính toàn vẹn/khóa ngoại và đối chiếu toàn bộ tệp ở vùng tạm. Gói lỗi giữ kho đang dùng. Kho cũ để quay lại khi khôi phục gói hợp lệ thất bại. | FR-21/33; NFR-15 · TC-30/42 |
+
+Kiểm chứng bổ sung NFR-12 cần kiểm manifest và chạy OCR bằng CPU ở chế độ offline. NFR-13 cần đối chiếu tên tiếng Việt, ngày, số và mã có số 0 đầu qua nguồn, UI và tệp xuất. NFR-14 cần thay nhà cung cấp mẫu, kiểm các quyền độc lập và dò khóa trong nhật ký. NFR-15 cần rà gói quy trình/sao lưu bằng dữ liệu giả và thử phục hồi vào kho thử.

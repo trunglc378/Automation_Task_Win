@@ -12,6 +12,7 @@ Các tệp trong `agents/` là hướng dẫn giao việc cho trợ lý phát tr
 | [Nghiệp vụ](agents/business.md) | Cần làm rõ hành vi người dùng hoặc ngoại lệ | Luồng chính, ngoại lệ, mã FR/BR/NFR, tiêu chí quan sát được và câu hỏi còn mở. |
 | [Kiến trúc](agents/architecture.md) | Cần thống nhất giao diện giữa workflow, OCR, nhật ký hoặc connector | Hợp đồng đầu vào/ra, trạng thái, phụ thuộc, cách xử lý lỗi và phép thử tương thích. |
 | [Triển khai](agents/implementation.md) | Đầu ra và hợp đồng đã đủ rõ | Thay đổi trong tệp được giao, kết quả build/test thực chạy và giới hạn còn lại. |
+| [Kiểm thử](agents/test.md) | Khi lập kế hoạch trước triển khai hoặc đã có bản dựng cần kiểm tra | Đối chiếu [sơ đồ mã dự kiến](<Bao cao 5/Code_Map.md>) với yêu cầu, thiết kế ca, ghi bằng chứng và kiểm tra lại lỗi theo [Báo cáo 5](<Bao cao 5/Report5.0_Test_Documentation.md>). |
 | [Rà soát](agents/review.md) | Có thay đổi cần đối chiếu độc lập | Phát hiện gắn với vị trí, tác động, cách kiểm chứng và phạm vi đã đọc. |
 
 ## Ví dụ phân công

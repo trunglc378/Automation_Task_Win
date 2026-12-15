@@ -120,3 +120,20 @@ COMMIT;
 Sau commit mới thao tác với cửa sổ đích. Giao dịch kế tiếp ghi bằng chứng và sự kiện xác nhận cùng nhau. Nếu bất kỳ câu lệnh nào lỗi, rollback toàn bộ giao dịch hiện tại. Sau sự cố, IN_FLIGHT và SENDING cần đối chiếu như UNKNOWN trước mọi quyết định gửi hoặc ghi tiếp. Khóa duy nhất theo phiên chưa đủ để loại trùng ở ứng dụng ngoài qua nhiều lần chạy. Cần đối chiếu khóa nghiệp vụ theo DEC-03.
 
 Chỉ lưu dữ liệu OCR khi chính sách cho phép. Nếu không được phép lưu giá trị, giữ trong bộ nhớ và yêu cầu đọc lại nguồn sau gián đoạn. Với setting, ứng dụng kiểm tra kiểu và miền giá trị từng khóa khi nạp. Quyền gửi được đánh giá lại cho mỗi lần gọi.
+
+## Phụ lục v2.0
+
+[Đề xuất nâng cấp](upgrade-v2.sql) bổ sung sáu bảng. Cột có dấu ? cho phép NULL. Số sau PK là thứ tự trong khóa. Mỗi kết nối phải bật foreign_keys trước giao dịch.
+
+| Bảng | Kiểu và khóa | FK | Chỉ mục và khóa duy nhất |
+|---|---|---|---|
+| personal_task | id TEXT PK1, workflow_id TEXT?, title TEXT, due_at TEXT?, trigger_kind TEXT, trigger_value TEXT?, needs_ui INTEGER | workflow_id → workflow.id | ix_task_due (due_at) |
+| task_run | task_id TEXT PK1, occurrence TEXT PK2, run_id TEXT | run_id → run.id, task_id → personal_task.id | UNIQUE (run_id) |
+| knowledge_entry | question_key TEXT PK1, source_ref TEXT PK2, revision INTEGER PK3, answer TEXT, verified INTEGER | — | — |
+| report_draft | id TEXT PK1, period_key TEXT, unit TEXT, template_version TEXT | — | — |
+| report_source | draft_id TEXT PK1, source_key TEXT PK3, record_id TEXT, metric TEXT PK2 | record_id → record.id, draft_id → report_draft.id | ix_report_record (record_id) |
+| review_hold | record_id TEXT PK1, reason TEXT, created_at TEXT | record_id → record.id | — |
+
+Công việc có tên khác rỗng. Kích hoạt TIME hoặc FILE phải có giá trị. needs_ui và verified chỉ nhận 0 hoặc 1. revision dương. Trong một giao dịch tạo phiên theo lịch, chèn run, task_run rồi các record. Nếu trùng occurrence của cùng việc, rollback toàn bộ và tra lại lần chạy cũ. Đối chiếu workflow_id của công việc và phiên ở tầng dịch vụ vì hai FK riêng không đảm bảo chúng khớp nhau.
+
+Khi khôi phục, kiểm tra phiên bản, integrity_check và foreign_key_check trên kho tạm. Đóng mọi kết nối rồi mới hoán đổi kho. Không mở kho v2 bằng bản TXT v1.

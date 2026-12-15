@@ -1,249 +1,62 @@
-# BÁO CÁO DỰ ÁN — REPORT 3
+# SATW · Báo cáo 3 — Đặc tả yêu cầu phần mềm
 
-# ĐẶC TẢ YÊU CẦU PHẦN MỀM (SOFTWARE REQUIREMENTS SPECIFICATION — SRS)
+**Phiên bản 2.0 · 15/12/2026 · Dự thảo sau tích hợp SACD**
 
-**Phần mềm tự động hóa công việc trên Windows**  
-Tên làm việc: *Trợ lý tự động hóa máy tính* (tên tiếng Anh tham chiếu ở Báo cáo 1: *Software for Automating Tasks on Windows — SATW*; tên chính thức và tên viết tắt thuộc **DEC-01**).
+Căn cứ [yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md) và [Báo cáo 1](../Bao%20cao%201/Report1_Gioi_thieu.md). Phạm vi mới dùng 12 mô-đun, 8 tình huống, 34 FR, 13 BR và 15 NFR. Các tiêu chí mô tả hành vi cần kiểm chứng.
 
-| Thông tin | Nội dung |
-| --- | --- |
-| Mã dự án / đơn vị triển khai | Chờ xác nhận |
-| Loại sản phẩm | Ứng dụng desktop Windows, phát triển theo hướng tùy biến OpenRPA |
-| Phiên bản | 1.0 (dự thảo, chờ duyệt) — Đặc tả chi tiết FR-01–FR-20, chính sách I.8 và bộ 4 sơ đồ UML |
-| Ngày lập / cập nhật | 11/12/2026 |
-| Người phụ trách / người duyệt | Chờ phân công |
-| Trạng thái kiểm chứng | Dự án đang ở bước xác định yêu cầu và chuẩn bị kiểm chứng kỹ thuật. Chưa ghi nhận lần build OpenRPA, phép đo OCR/hiệu năng hoặc kết quả chạy TC/AC nào. |
+## 1. Phạm vi và tác nhân
 
----
+Người dùng Windows hiện hành có thể vừa thiết kế vừa vận hành. Quyền thao tác gắn với phiên, ứng dụng đích, dữ liệu và lựa chọn người dùng, không có RBAC tổ chức. Dịch vụ AI và ứng dụng đích là hệ thống ngoài. Mẫu nghiệp vụ chỉ quy định trường và quy tắc kiểm, không cấp quyền.
 
-## Mục lục
+| Mã | Tình huống | Kết quả quan sát |
+|---|---|---|
+| UC-01 | Ghi thao tác nhập một dòng, thay giá trị bằng cột Excel rồi chạy theo lô | Mỗi dòng có trạng thái riêng và khóa đối chiếu. |
+| UC-02 | Đọc PDF có lớp chữ, PDF scan và ảnh | Người dùng xem được trường trích, trang gốc và giá trị đã sửa. |
+| UC-03 | Tiếp quản khi cửa sổ thay đổi hoặc mất phản hồi | Xác minh đúng đích và bản ghi trước khi tiếp tục. |
+| UC-04 | Yêu cầu AI lập kế hoạch | Chỉ thao tác được cấp quyền mới được chuyển sang bộ thực thi. |
+| UC-05 | Xử lý văn bản cá nhân | Trích số, ngày, trích yếu và hạn. Người dùng xác nhận rồi xuất sổ, in hoặc tạo nhắc việc. |
+| UC-06 | Chuẩn bị báo cáo | Lọc trùng, kiểm tra kỳ, đơn vị và nguồn, điền mẫu rồi xuất bản nháp để kiểm tra. |
+| UC-07 | Luyện tập | Nhận câu hỏi được phép sử dụng, đối chiếu đáp án, dừng nếu không xác định được. |
+| UC-08 | Lập lịch | Khi đến giờ, chỉ chạy tác vụ có đủ điều kiện. Việc cần giao diện chờ nếu máy khóa. |
 
-- [Danh mục sơ đồ UML và hình minh họa](#danh-mục-sơ-đồ-uml-và-hình-minh-họa)
-- [I. Lịch sử thay đổi — Record of Changes](#i-lịch-sử-thay-đổi--record-of-changes)
-- [II. Đặc tả yêu cầu phần mềm — Software Requirements Specification](#ii-đặc-tả-yêu-cầu-phần-mềm--software-requirements-specification)
-  - [1. Yêu cầu tổng quan — Overall Requirements](#1-yêu-cầu-tổng-quan--overall-requirements)
-    - [1.0. Cơ sở yêu cầu và phân loại trạng thái quyết định](#10-cơ-sở-yêu-cầu-và-phân-loại-trạng-thái-quyết-định)
-    - [1.1. Sơ đồ ngữ cảnh hệ thống — Context Diagram](#11-sơ-đồ-ngữ-cảnh-hệ-thống--context-diagram)
-    - [1.2. Các luồng nghiệp vụ chính — Main Workflows](#12-các-luồng-nghiệp-vụ-chính--main-workflows)
-    - [1.3. Yêu cầu người dùng và sơ đồ Use Case — User Requirements](#13-yêu-cầu-người-dùng-và-sơ-đồ-use-case--user-requirements)
-    - [1.4. Chức năng hệ thống và phân quyền màn hình — System Functionalities](#14-chức-năng-hệ-thống-và-phân-quyền-màn-hình--system-functionalities)
-    - [1.5. Mô hình dữ liệu khái niệm (Domain Class Diagram) và phạm vi ERD](#15-mô-hình-dữ-liệu-khái-niệm-domain-class-diagram-và-phạm-vi-erd)
-  - [2. Đặc tả chi tiết Use Case — Use Case Specifications](#2-đặc-tả-chi-tiết-use-case--use-case-specifications)
-  - [3. Yêu cầu chức năng chi tiết — Functional Requirements (FR-01–FR-20)](#3-yêu-cầu-chức-năng-chi-tiết--functional-requirements-fr-01fr-20)
-    - [3.1. Nhóm 1 — Quản lý, ghi và thiết kế quy trình (FR-01–FR-03)](#31-nhóm-1--quản-lý-ghi-và-thiết-kế-quy-trình-fr-01fr-03)
-    - [3.2. Nhóm 2 — Thao tác và nhận diện mục tiêu Windows (FR-04–FR-07)](#32-nhóm-2--thao-tác-và-nhận-diện-mục-tiêu-windows-fr-04fr-07)
-    - [3.3. Nhóm 3 — Dữ liệu, biến và luồng xử lý (FR-08–FR-09)](#33-nhóm-3--dữ-liệu-biến-và-luồng-xử-lý-fr-08fr-09)
-    - [3.4. Nhóm 4 — Xử lý PDF/ảnh, OCR local và trích xuất trường (FR-10–FR-12)](#34-nhóm-4--xử-lý-pdfảnh-ocr-local-và-trích-xuất-trường-fr-10fr-12)
-    - [3.5. Nhóm 5 — Thực thi, giám sát, tiếp quản và phục hồi (FR-13–FR-16)](#35-nhóm-5--thực-thi-giám-sát-tiếp-quản-và-phục-hồi-fr-13fr-16)
-    - [3.6. Nhóm 6 — Nhiều công việc và chia sẻ gói quy trình (FR-17–FR-18)](#36-nhóm-6--nhiều-công-việc-và-chia-sẻ-gói-quy-trình-fr-17fr-18)
-    - [3.7. Nhóm 7 — Chế độ Online và AI Online có kiểm soát (FR-19–FR-20)](#37-nhóm-7--chế-độ-online-và-ai-online-có-kiểm-soát-fr-19fr-20)
-    - [3.8. Chính sách bắt buộc về Offline / Online (Mục I.8) và hợp đồng trạng thái phiên/bản ghi](#38-chính-sách-bắt-buộc-về-offline--online-mục-i8-và-hợp-đồng-trạng-thái-phiênbản-ghi)
-    - [3.9. Chức năng ngoài phạm vi bản đầu và ma trận truy vết FR–UC–BR–AC](#39-chức-năng-ngoài-phạm-vi-bản-đầu-và-ma-trận-truy-vết-frucbrac)
-  - [4. Yêu cầu phi chức năng — Non-Functional Requirements (NFR-01–NFR-11)](#4-yêu-cầu-phi-chức-năng--non-functional-requirements-nfr-01nfr-11)
-  - [5. Phụ lục yêu cầu — Requirement Appendix](#5-phụ-lục-yêu-cầu--requirement-appendix)
-    - [5.1. Danh mục quy tắc nghiệp vụ — Business Rules (BR-01–BR-09)](#51-danh-mục-quy-tắc-nghiệp-vụ--business-rules-br-01br-09)
-    - [5.2. Danh mục thông báo hệ thống đề xuất — System Messages (MSG-01–MSG-06)](#52-danh-mục-thông-báo-hệ-thống-đề-xuất--system-messages-msg-01msg-06)
-    - [5.3. Điểm mở cần chốt trước khi khóa thiết kế (DEC-01–DEC-09)](#53-điểm-mở-cần-chốt-trước-khi-khóa-thiết-kế-dec-01dec-09)
-    - [5.4. Tiêu chí nghiệm thu nền tảng (Mục I.11) và bộ ca kiểm chứng AC/TC-01–20](#54-tiêu-chí-nghiệm-thu-nền-tảng-mục-i11-và-bộ-ca-kiểm-chứng-actc-0120)
-- [Tài liệu tham khảo](#tài-liệu-tham-khảo)
-
----
-
-## Danh mục sơ đồ UML và hình minh họa
-
-Tệp nguồn draw.io đa trang [UML.drawio](diagrams/UML.drawio) chứa đầy đủ 4 sơ đồ UML chuẩn tiếng Việt (**Use Case**, **Activity**, **Sequence**, **Class**) được khởi tạo và chuẩn hóa cấu trúc từ Draw.io MCP; các tệp `.svg` trong [diagrams/](diagrams/) là bản xuất trực tiếp để hiển thị trong báo cáo.
-
-| Hình | Mục | Loại sơ đồ | Nội dung và tệp nguồn |
-| --- | --- | --- | --- |
-| Hình 1 | 1.1 | Ngữ cảnh (Mermaid) | Ranh giới desktop Windows, tệp local, ứng dụng đích và dịch vụ online |
-| Hình 2 | 1.2 | Luồng nghiệp vụ (Mermaid) | Chu trình nạp bản ghi, xác minh cửa sổ, kiểm kết quả đích và đối chiếu |
-| Hình 3 | 1.3.3 | **UML Use Case** | [use-case.svg](diagrams/use-case.svg) — Tác nhân, ranh giới hệ thống SATW, UC-01–UC-04, `«include»` / `«extend»` |
-| Hình 4 | 1.4.1 | Luồng màn hình (Mermaid) | Điều hướng SCR-01–SCR-06 và điều kiện mở trợ lý online |
-| Hình 5 | 1.5 | **UML Class (Miền)** | [class.svg](diagrams/class.svg) — 9 lớp miền nghiệp vụ cốt lõi và bội số (không thay cho ERD vật lý ở SDS) |
-| Hình 6 | 2.2 | **UML Activity (Swimlane)** | [activity.svg](diagrams/activity.svg) — Luồng thực thi 4 làn có OCR local, soát trường, tiếp quản và tắt online |
-| Hình 7 | 2.3 | **UML Sequence** | [sequence.svg](diagrams/sequence.svg) — Tương tác 7 thành phần (Người dùng, UI WPF, Bộ thực thi, OCR/Tài liệu, Ứng dụng đích, SQLite Nhật ký, AI Online) |
-
-> **Lưu ý về tình trạng trực quan:** Các sơ đồ phản ánh đặc tả mục tiêu từ nguồn yêu cầu hiện hành. Ảnh chụp màn hình giao diện demo chưa có vì chưa thực hiện PoC/build giao diện WPF.
-
----
-
-## I. Lịch sử thay đổi — Record of Changes
-
-| Ngày | Phiên bản | Loại | Nội dung |
-| --- | --- | --- | --- |
-| 11/12/2026 | 0.1 | A | Đặc tả 20 FR, 9 BR và 11 NFR; kế thừa mã UC và TC từ Báo cáo 1, bổ sung AC tương ứng. |
-| 11/12/2026 | 0.2 | M | Bổ sung 4 sơ đồ UML cơ bản và làm rõ ranh giới ERD khái niệm với SDS. |
-| 11/12/2026 | 1.0 | M | Nâng cấp toàn diện đặc tả chi tiết FR-01–FR-20 (7 thuộc tính chuẩn cho từng yêu cầu), chuẩn hóa chính sách Offline/Online (Mục I.8), tách rạch ròi Quyết định đã chốt / Đề xuất kỹ thuật / Điểm mở (DEC-01–09), và hoàn thiện bộ 4 sơ đồ UML chuẩn tiếng Việt trong `UML.drawio` cùng 4 tệp `.svg`. |
-
-Quy ước: **A** thêm mới, **M** sửa đổi, **D** xóa.
-
----
-
-## II. Đặc tả yêu cầu phần mềm — Software Requirements Specification
-
-### 1. Yêu cầu tổng quan — Overall Requirements
-
-#### 1.0. Cơ sở yêu cầu và phân loại trạng thái quyết định
-
-Phần mềm hướng tới giải quyết nhu cầu giảm thao tác thủ công lặp lại trên Windows (OBJ-01–OBJ-07): người dùng ghi lại thao tác mẫu, chỉnh sửa thành quy trình có tham số và vòng lặp, đọc văn bản từ PDF/ảnh scan tại máy, đối chiếu trường dữ liệu trước khi nhập vào ứng dụng đích, và quan sát/tạm dừng/tiếp quản an toàn khi có gián đoạn.
-
-Để tránh nhầm lẫn giữa phần đã khóa, phương án đề xuất và phần còn phụ thuộc khảo sát/PoC, tài liệu phân tách rõ 3 trạng thái căn cứ theo [Yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md) và [Ngữ cảnh dự án](../PROJECT_CONTEXT.md):
-
-| Phân loại | Nội dung cụ thể từ nguồn sự thật | Ràng buộc áp dụng trong SRS |
-| --- | --- | --- |
-| **Quyết định đã chốt** | (1) Ứng dụng desktop Windows riêng, phát triển theo hướng tùy biến OpenRPA (Pulover là tham chiếu trải nghiệm macro); (2) Offline là nền tảng, chức năng cốt lõi không phụ thuộc Internet; (3) OCR xử lý local với đầy đủ thư viện và mô hình đóng gói sẵn; (4) Giao diện kiểu Computer Use offline vận hành theo quy trình đã thiết lập; (5) AI tự quyết định thao tác chỉ chạy trên máy được phép, khi bật công tắc online và đã cấu hình dịch vụ; (6) Công tắc online thuộc ứng dụng, không bật/tắt mạng Windows; (7) Hoàn thiện nền tảng offline trước, bổ sung AI online sau. | Không thiết kế luồng cốt lõi phụ thuộc cloud/đăng nhập; mọi bước AI thực thi đều đi qua bộ thực thi chung và kiểm quyền độc lập. |
-| **Đề xuất kỹ thuật** | (1) Ngôn ngữ **C#**, giao diện **WPF + XAML** theo **MVVM** (giao diện tiếng Việt, panel thu gọn/di chuyển được); (2) Kế thừa **OpenRPA** (nguồn ghi nhận bản tham khảo dùng `net462` — .NET Framework 4.6.2 và `System.Activities`; đánh giá `.NET Framework 4.8` hoặc tách tiến trình sau kiểm chứng); (3) **PdfPig** (đọc lớp chữ PDF), **PDFium** (render trang scan), **Tesseract** (mô hình `vie`/`eng`), **ClosedXML** (`.xlsx`/`.xlsm`), **SQLite** (lịch sử, tiến độ, cấu hình), **JSON** (tham số, gói trao đổi), **HTTPS** (AI/connector online), **Inno Setup** (đóng gói offline); (4) Giới hạn 1 tác vụ phát chuột/phím tại một thời điểm trên một desktop; (5) Bổ sung AutoHotkey hoặc Python chỉ khi có nhu cầu đã kiểm chứng. | Chỉ coi là định hướng triển khai cần xác nhận qua PoC M3; không khóa cứng phiên bản NuGet/wrapper trong SRS. |
-| **Điểm mở cần chốt** | Tên chính thức & viết tắt (**DEC-01**); ma trận Windows, cấu hình, quyền cài, DPI/đa màn hình (**DEC-02**); 2–3 quy trình & ứng dụng đích thực tế kèm khóa đối chiếu (**DEC-03**); bộ PDF/ảnh mẫu và trường trích (**DEC-04**); nhu cầu lập lịch/khóa máy/vắng người (**DEC-05**); danh sách connector, nhà cung cấp AI, quyền gửi dữ liệu và phạm vi kiểm soát plugin/script/trình duyệt/tiến trình con (**DEC-06**); phân quyền, lưu/xóa ảnh/OCR và nhật ký (**DEC-07**); ngưỡng RAM, tốc độ OCR, độ chính xác, thời gian dừng và quy mô lô (**DEC-08**); phân kỳ phát hành FR-17–FR-18 (**DEC-09**). | Không bịa đặt ngưỡng số liệu chưa đo; giữ tham chiếu DEC tại các tiêu chí kiểm chứng phụ thuộc. |
-
-Phân kỳ phạm vi theo mục I.10 nguồn và Báo cáo 2:
-
-| Đợt phát triển | Phạm vi yêu cầu | Điều kiện cổng kiểm soát |
-| --- | --- | --- |
-| **Đợt 0 — Kiểm chứng kỹ thuật (M3)** | Build đúng commit OpenRPA, chạy độc lập, ghi/phát trên cửa sổ mẫu, thử panel/focus/DPI, đọc lớp chữ & OCR bộ mẫu nhỏ, thử cài offline. | Xác định commit, runtime, wrapper PDFium/Tesseract và khả năng tùy biến UI. |
-| **Đợt 1 — Bản offline đầu tiên (M4–M6)** | FR-01–FR-09 và FR-13–FR-16, BR-01–BR-06, BR-08–BR-09, NFR-01–NFR-11 (phạm vi offline). | Chốt DEC-02, DEC-03 và phần lưu nhật ký/quyền tại DEC-07. |
-| **Đợt 2 — Mở rộng tài liệu** | FR-10–FR-12, BR-07 và phần OCR vùng màn hình của FR-07. | Chốt DEC-04 và ngưỡng OCR/hiệu năng tại DEC-08. |
-| **Hàng đợi & gói chia sẻ** | FR-17 và FR-18. | Chốt phân kỳ tại DEC-09 (có thể vào Đợt 1 hoặc Đợt 2/riêng). |
-| **Đợt 3 — Mở rộng online** | FR-19–FR-20 và toàn bộ chính sách Mục I.8. | Chốt DEC-06 và phần quyền/dữ liệu gửi đi tại DEC-07. |
-
-#### 1.1. Sơ đồ ngữ cảnh hệ thống — Context Diagram
+Các hình gốc dưới đây mô tả UC-01 đến UC-04 trong phạm vi ban đầu. Bảng tác nhân và sơ đồ Mermaid v2 áp dụng cho phạm vi hợp nhất, kể cả UC-05 đến UC-08. Chính sách tại yêu cầu hợp nhất v2 được dùng khi sơ đồ gốc còn mô tả phạm vi cũ.
 
 ```mermaid
 flowchart TD
-    U["Người dùng (Thiết kế / Vận hành / Quản trị)"] -->|Thiết lập, điều khiển, soát OCR, tiếp quản| S["Hệ thống Trợ lý tự động hóa máy tính (SATW)"]
-    S -->|Tiến độ, trạng thái, vùng nguồn OCR, cảnh báo đối chiếu| U
-    D["Hệ thống tệp & SQLite cục bộ"] <-->|Đọc/ghi Excel, CSV, JSON, PDF/ảnh, gói & nhật ký theo quyền| S
-    S <-->|Kiểm tra cửa sổ, phát chuột/phím, xác minh phản hồi| W["Ứng dụng Windows đích"]
-    S <-->|Chỉ qua HTTPS khi bật công tắc & đủ quyền| O["Dịch vụ AI / Connector Online"]
+    U["Người dùng Windows"] --> T{"Chọn công việc"}
+    T --> W["Quy trình và tài liệu (UC-01, UC-02)"]
+    T --> P["Văn bản cá nhân và báo cáo (UC-05, UC-06)"]
+    T --> L["Luyện tập và lịch (UC-07, UC-08)"]
+    T --> A["AI trực tuyến tùy chọn (UC-04)"]
+    A --> Q{"Đủ quyền và ngân sách?"}
+    Q -->|Có| B["Bộ thực thi chung"]
+    Q -->|Chưa| H["Dừng hoặc chuyển thao tác thủ công"]
+    W --> B
+    P --> B
+    L --> B
+    B -->|Tác động chưa rõ| R["Chờ đối chiếu (UC-03)"]
 ```
-
-*Hình 1. Ranh giới hệ thống trên Windows desktop, kho dữ liệu cục bộ và dịch vụ online.*
-
-| Thực thể ngoài | Dữ liệu trao đổi và trách nhiệm biên |
-| --- | --- |
-| **Người dùng** | Cung cấp quy trình, tham số, dữ liệu nguồn; xác nhận/sửa trường OCR sai quy tắc; thực hiện tiếp quản thủ công và đối chiếu trạng thái đích khi có gián đoạn. |
-| **Hệ thống tệp & SQLite cục bộ** | Cung cấp tệp bảng tính (`.xlsx`, `.xlsm`, CSV), JSON, văn bản, PDF/ảnh và gói chia sẻ; lưu trữ workflow, ảnh/tài liệu tham chiếu, lịch sử chạy và trạng thái bản ghi theo quyền truy cập được cấp. |
-| **Ứng dụng Windows đích** | Nhận thao tác UI Automation/Win32/chuột/phím hoặc dữ liệu hợp lệ; trả về trạng thái cửa sổ, điều khiển hoặc giá trị phản hồi để làm căn cứ kiểm tra bước ghi (BR-04). |
-| **Dịch vụ AI / Connector Online** | Chỉ tiếp nhận yêu cầu ngôn ngữ tự nhiên hoặc dữ liệu nghiệp vụ được phép khi công tắc online bật và đúng quyền (Mục I.8); phản hồi từ mạng có thể rơi vào trạng thái chưa xác định khi đứt kết nối. |
-
-#### 1.2. Các luồng nghiệp vụ chính — Main Workflows
-
-Luồng nghiệp vụ cốt lõi xử lý theo từng bản ghi (một dòng Excel/CSV hoặc một bộ trường đã soát từ tài liệu PDF/ảnh). Trước khi phát bất kỳ thao tác nào lên giao diện đích, hệ thống phải xác minh đúng ứng dụng, cửa sổ và mục tiêu (BR-02). Sau thao tác ghi quan trọng, hệ thống kiểm tra phản hồi tại đích (BR-04) để phân loại dứt khoát bản ghi sang **Đã xác nhận**, **Thử lại có giới hạn** (BR-05) hoặc **Chờ đối chiếu** (BR-06).
-
-```mermaid
-flowchart TD
-    A["Nạp dòng dữ liệu hoặc bộ trường đã soát"] --> B["Xác minh ứng dụng, cửa sổ & mục tiêu (BR-02)"]
-    B --> C{"Đủ điều kiện?"}
-    C -->|Có| D["Phát thao tác & chờ theo trạng thái (BR-03)"]
-    C -->|Chưa| E["Tạm dừng / Tiếp quản thủ công (FR-15)"]
-    E -->|Kiểm lại cửa sổ, dữ liệu, bước (BR-08)| B
-    D --> F{"Kết quả ghi tại đích (BR-04)"}
-    F -->|Đã lưu| G["Ghi xác nhận SQLite & qua bản ghi kế"]
-    F -->|Chưa lưu| H["Áp dụng giới hạn thử lại (BR-05)"]
-    F -->|Chưa rõ| I["Giữ Chờ đối chiếu & lưu bằng chứng (BR-06)"]
-    H -->|Còn lượt| B
-    H -->|Hết lượt| J["Chuyển nhánh lỗi & báo cáo"]
-    I -->|Người dùng đối chiếu đích| F
-```
-
-*Hình 2. Chu trình nghiệp vụ xử lý bản ghi, kiểm tra kết quả tại đích và tiếp quản.*
-
-#### 1.3. Yêu cầu người dùng và sơ đồ Use Case — User Requirements
-
-##### 1.3.1. Vai trò người dùng và thành phần nội bộ
-
-| Vai trò / Tác nhân | Trách nhiệm nghiệp vụ và giới hạn |
-| --- | --- |
-| **Người thiết kế** | Ghi thao tác mẫu, chỉnh sửa bước, thay giá trị cố định bằng tham số, cấu hình selector/nhận diện, điều kiện chờ, vòng lặp, phép kiểm sau ghi, quy trình con và xuất gói chia sẻ (FR-01–FR-03, FR-07–FR-09, FR-18). |
-| **Người vận hành** | Mở quy trình, nạp tệp đầu vào hoặc hồ sơ PDF/ảnh, chạy từng bước hoặc hàng loạt, soát/sửa trường OCR sai quy tắc, theo dõi tiến độ, tạm dừng/tiếp quản, đối chiếu bản ghi chưa rõ và gọi trợ lý AI khi được phép (FR-10–FR-17, FR-19–FR-20). |
-| **Quản trị môi trường / dữ liệu** | Xác định máy Windows hỗ trợ, quyền đọc/ghi tệp, chính sách lưu/xóa ảnh và nhật ký, danh sách connector được phép, nhà cung cấp AI và loại dữ liệu được phép gửi ra ngoài (DEC-02, DEC-06, DEC-07). |
-| **Ứng dụng Windows đích** *(Tác nhân phụ)* | Hệ thống bên ngoài tiếp nhận thao tác và phản hồi trạng thái. |
-| **Dịch vụ AI / Connector Online** *(Tác nhân phụ)* | Hệ thống bên ngoài xử lý yêu cầu tự nhiên hoặc tích hợp qua HTTPS khi công tắc bật và đủ quyền. |
-
-> Một người dùng có thể kiêm nhiệm **Người thiết kế** và **Người vận hành**. Cơ chế tài khoản, đăng nhập nội bộ hay phân quyền chi tiết cấp hệ điều hành/ứng dụng chờ chốt tại **DEC-07**.
-
-##### 1.3.2. Danh sách Use Case tổng hợp
-
-| Mã UC | Tên Use Case | Tác nhân chính | FR liên quan | BR / Chính sách trọng tâm |
-| --- | --- | --- | --- | --- |
-| **UC-01** | Quản lý, ghi, cấu hình và chạy quy trình theo dòng | Người thiết kế, Người vận hành | FR-01–FR-09, FR-13–FR-14, FR-17–FR-18 | BR-01–BR-05 |
-| **UC-02** | Đọc PDF/ảnh, OCR local, soát trường và chuyển sang bước nhập | Người vận hành | FR-10–FR-12, FR-14 | BR-07 |
-| **UC-03** | Tiếp quản thủ công, đối chiếu bản ghi và phục hồi sau gián đoạn | Người vận hành | FR-06, FR-13–FR-16 | BR-02, BR-04, BR-06, BR-08, BR-09 |
-| **UC-04** | Thực hiện tác vụ online và AI có kiểm soát | Người vận hành, Quản trị môi trường/dữ liệu | FR-19–FR-20 | Mục I.8, BR-01, BR-02, BR-06 |
-
-##### 1.3.3. Sơ đồ Use Case (UML)
 
 ![Hình 3. Sơ đồ Use Case — Trợ lý tự động hóa máy tính (SATW)](diagrams/use-case.svg)
 
-*Hình 3. Sơ đồ Use Case UML (tệp nguồn: [UML.drawio](diagrams/UML.drawio) — trang `Use Case`, bản xuất: [use-case.svg](diagrams/use-case.svg)).*
+![Hình 5. Sơ đồ Lớp Miền Nghiệp Vụ — SATW](diagrams/class.svg)
 
-Mô tả quan hệ trong sơ đồ:
-- **«include» từ UC-01 và UC-03 tới *Xác minh cửa sổ & đối chiếu đích***: Mọi lượt phát thao tác và phục hồi đều bắt buộc qua bước kiểm tra đúng ứng dụng/cửa sổ (BR-02) và đối chiếu phản hồi sau ghi (BR-04, BR-06).
-- **«extend» từ *Sửa trường OCR theo vùng nguồn* vào UC-02**: Chỉ kích hoạt mở rộng khi có trường OCR/trích xuất bị thiếu hoặc không đạt quy tắc kiểm tra (FR-11, BR-07).
-- **«include» từ UC-04 tới *Kiểm tra công tắc & quyền gửi***: Mọi yêu cầu tới Dịch vụ AI hoặc Connector Online đều bắt buộc qua bước kiểm công tắc ứng dụng, quyền thực thi và quyền gửi dữ liệu tách biệt (FR-19, Mục I.8).
 
-#### 1.4. Chức năng hệ thống và phân quyền màn hình — System Functionalities
-
-##### 1.4.1. Luồng màn hình ứng dụng (Screens Flow)
 
 ```mermaid
 flowchart TD
-    W["SCR-01 Công việc<br/>(Danh sách quy trình, hàng đợi, gói, lịch sử)"] --> D["SCR-02 Thiết kế<br/>(Ghi, sửa bước, tham số, vòng lặp, nhánh lỗi)"]
-    W --> C["SCR-04 Điều khiển<br/>(Chạy từng bước/lô, Tạm dừng, Tiếp tục, Hủy, Dừng khẩn cấp)"]
-    D -->|Chạy thử| C
-    C --> O["SCR-03 Quan sát<br/>(Xem trang/vùng OCR, sửa trường, tô sáng mục tiêu)"]
-    O -->|Xác nhận trường / Tiếp quản xong| C
-    C --> R["SCR-05 Kết quả<br/>(Tiến độ, lỗi, bản ghi đã xác nhận / chờ đối chiếu)"]
-    W -->|Công tắc Online bật & được phép| A["SCR-06 Trợ lý online<br/>(Yêu cầu tự nhiên, kế hoạch, quyền gửi dữ liệu)"]
-    A -->|Đẩy bước qua bộ thực thi chung| C
+    A["UC-05 · Nhập tài liệu"] --> B{"Đủ trường đã xác nhận?"}
+    B -->|Chưa| C["Soát vùng nguồn"]
+    C --> B
+    B -->|Đủ| D["UC-06 · Lập báo cáo"]
+    B -->|Có hạn| E["UC-08 · Tạo việc"]
+    E --> F{"Cần desktop?"}
+    F -->|Có| G["M03 · Chờ quyền và kiểm đích"]
+    F -->|Không| H["Xử lý tệp nền"]
+    I["UC-07 · Luyện tập"] --> J{"Đủ căn cứ và quyền?"}
+    J -->|Có thao tác| G
+    J -->|Không| K["Chờ người dùng"]
 ```
-
-*Hình 4. Luồng chuyển đổi giữa 6 khu vực màn hình SCR-01–SCR-06.*
-
-##### 1.4.2. Ma trận phân quyền và hành vi màn hình (Screen Authorization)
-
-Giao diện đề xuất bằng tiếng Việt (WPF/XAML theo MVVM). Bảng điều khiển (`SCR-04 Điều khiển`) phải hỗ trợ thu gọn hoặc di chuyển vị trí để không che khuất vùng thao tác, không làm sai lệch tọa độ hay cướp focus của cửa sổ đích.
-
-| Mã màn hình | Đối tượng & điều kiện truy cập | Chức năng & ràng buộc hiển thị |
-| --- | --- | --- |
-| **SCR-01 Công việc** | Người thiết kế hoặc Người vận hành | Tìm kiếm, mở, sao chép, xóa quy trình; quản lý hàng đợi (FR-17) và xuất/nhập gói (FR-18); xem lịch sử phiên chạy. Sửa/xóa workflow phụ thuộc chính sách phân quyền tại **DEC-07**. |
-| **SCR-02 Thiết kế** | Người thiết kế (có quyền chỉnh sửa workflow) | Bật/tắt chế độ ghi thao tác (FR-02); thêm, xóa, sắp xếp, nhóm bước, tạo quy trình con; cấu hình selector/ảnh/OCR/tọa độ, biến/tham số, vòng lặp, timeout và nhánh lỗi (FR-03–FR-09). |
-| **SCR-03 Quan sát** | Người vận hành (có quyền xem tài liệu đầu vào) | Hiển thị song song trang PDF/ảnh gốc, vùng nguồn được khoanh vùng và giá trị OCR trích được để sửa trước khi nhập (FR-11, BR-07); hiển thị lớp phủ tô sáng mục tiêu đang thao tác trên desktop. |
-| **SCR-04 Điều khiển** | Người vận hành (có quyền thực thi) | Chạy từng bước, chạy toàn bộ, tạm dừng, tiếp tục, hủy, dừng khẩn cấp (FR-13); cho phép thu gọn/kéo vị trí panel; kích hoạt kiểm tra lại trạng thái khi tiếp tục sau tiếp quản (FR-15, BR-08). |
-| **SCR-05 Kết quả** | Người dùng có quyền theo dõi phiên chạy | Hiển thị bước hiện tại, dữ liệu đang chạy, tổng hợp tiến độ theo 3 trạng thái (**Hoàn thành**, **Lỗi**, **Chờ đối chiếu**), log sự kiện đã lọc bí mật (NFR-02) và tác động đã quan sát tại đích (BR-09). |
-| **SCR-06 Trợ lý online** | Máy được phép + Công tắc Online bật + Có quyền AI/gửi dữ liệu | Hiển thị rõ trạng thái công tắc và quyền hiện hành. Khi **Offline**, không được phép tạo cảm giác AI đang hoạt động mà phải dẫn hướng người dùng về quy trình, tham số và công cụ offline sẵn có (Mục I.6 nguồn). |
-
-##### 1.4.3. Các chức năng phi giao diện (Non-UI Functions)
-
-- **Bộ ghi (Recorder):** Chuyển thao tác chuột/bàn phím/cửa sổ được hỗ trợ thành chuỗi bước có cấu trúc chỉnh sửa được.
-- **Bộ thực thi Workflow (Workflow Engine):** Đánh giá biến, điều kiện, vòng lặp, chờ trạng thái có thời hạn, giới hạn thử lại, chuyển nhánh lỗi; khóa độc quyền phát chuột/phím (đề xuất 1 tác vụ/desktop tại một thời điểm).
-- **Mô-đun Tài liệu & OCR Local:** Tự phân loại trang PDF có lớp chữ (đọc trực tiếp) và trang scan/ảnh (render + OCR local bằng gói ngôn ngữ tích hợp), bảo toàn tham chiếu tệp, số trang và tọa độ vùng nguồn.
-- **Mô-đun Nhật ký & Phục hồi:** Ghi trạng thái trước và sau thao tác ghi quan trọng, lưu bằng chứng phản hồi đích, che/loại bỏ bí mật xác thực trước khi ghi log.
-- **Bộ kiểm tra Gói & Phụ thuộc:** Xác thực cấu trúc, phiên bản và danh sách thư viện/mô hình/ứng dụng phụ thuộc của gói nhập trước khi cho phép chạy.
-- **Cổng kiểm soát Online (Policy Gate & Connectors):** Đánh giá độc lập 3 điều kiện tại thời điểm gọi: (1) công tắc ứng dụng bật, (2) quyền AI thực thi, (3) quyền gửi từng loại dữ liệu/ảnh; hỗ trợ hủy kết nối khi tắt công tắc giữa chừng.
-
-#### 1.5. Mô hình dữ liệu khái niệm (Domain Class Diagram) và phạm vi ERD
-
-> **Quyết định ranh giới tài liệu (SRS vs. SDS):** Trong **Báo cáo 3 (SRS)** chỉ trình bày **Mô hình lớp miền nghiệp vụ / thực thể khái niệm (Domain Class Diagram)** và danh mục thực thể logic nhằm đặc tả hệ thống cần lưu giữ và xử lý *những thông tin nghiệp vụ gì* (**What**). **Sơ đồ ERD chi tiết** (thiết kế bảng vật lý SQLite, khóa chính PK, khóa ngoại FK, kiểu dữ liệu cụ thể, ràng buộc toàn vẹn, chỉ mục truy vấn, giao dịch và kịch bản nâng cấp lược đồ) phải được đặt ở **Báo cáo 4 — Đặc tả thiết kế phần mềm (SDS)** (**How**) để tránh trộn lẫn đặc tả yêu cầu với thiết kế cài đặt, đồng thời giữ linh hoạt cho đến khi khóa công nghệ lưu trữ sau kiểm chứng M3.
-
-![Hình 5. Sơ đồ Lớp Miền Nghiệp Vụ — SATW](diagrams/class.svg)
-
-*Hình 5. Sơ đồ Lớp miền nghiệp vụ cốt lõi (tệp nguồn: [UML.drawio](diagrams/UML.drawio) — trang `Class`, bản xuất: [class.svg](diagrams/class.svg)).*
-
-##### Bảng 1.5. Danh mục 9 lớp miền nghiệp vụ và quy tắc dữ liệu
-
-| Lớp miền (Domain Class) | Thuộc tính & hành vi nghiệp vụ chính | Ràng buộc và quy tắc dữ liệu nguồn |
-| --- | --- | --- |
-| **QuyTrinh (`Workflow`)** | `maQuyTrinh`, `ten`, `moTa`, `dinhDangNguon`; `luu()`, `xuatGoi()` | Giữ nguyên định dạng và cơ chế lưu OpenRPA ở bản đầu; mở lại phải khớp nội dung đã lưu (FR-01). |
-| **BuocThaoTac (`Step`)** | `thuTu`, `loaiBuoc`, `thamSo` (JSON), `trangThaiBat`, `mucTieuNhanDien`; `kiemTraDieuKien()` | Thuộc đúng 1 `QuyTrinh` (quan hệ thành phần `1..*`); bước tắt không được thực thi (FR-03). |
-| **GoiChiaSe (`Package`)** | `phienBan`, `danhSachPhuThuoc`, `dinhDang`; `kiemTraPhuThuoc()` | Đóng gói từ `QuyTrinh`; kiểm tra đủ phụ thuộc trước khi cho phép chạy trên máy đích (FR-18). |
-| **PhienChay (`Run`)** | `maPhien`, `thoiDiemBatDau`, `cheDoOnline`, `trangThai`, `buocHienTai`; `tamDung()`, `tiepTucSauKiemTra()` | Tham chiếu `QuyTrinh` (`1` -> `0..*`); lưu trạng thái phục vụ giám sát và phục hồi (FR-13, FR-16, NFR-10). |
-| **BanGhiXuLy (`Record`)** | `maBanGhi`, `khoaDoiChieu`, `trangThaiGhi`, `soLanThu`, `bangChungDich`; `xacNhanKetQua()` | Thuộc 1 `PhienChay`; giữ `khoaDoiChieu` (chốt theo **DEC-03**) và `bangChungDich` để xử lý trạng thái chưa rõ (BR-04, BR-06). |
-| **SuKienNhatKy (`AuditEvent`)** | `thoiDiem`, `maThongBao`, `ketQua`, `daCheBiMat`; `ghiSuKien()` | Thuộc 1 `PhienChay`; bắt buộc loại bỏ bí mật xác thực (`daCheBiMat = true`) trước khi ghi (NFR-02, NFR-10). |
-| **TaiLieuNguon (`Document`)** | `maTaiLieu`, `duongDanTep`, `soTrang`, `coLopChu`; `docHoacOCR()` | Tệp PDF/ảnh lưu dạng file cục bộ, hệ thống chỉ giữ tham chiếu đường dẫn và thời hạn bảo lưu theo **DEC-07** (NFR-03). |
-| **TruongDuLieu (`Field`)** | `tenTruong`, `trangNguon`, `vungNguon`, `giaTriTrich`, `giaTriDaSoat`, `datQuyTac`; `capNhatSauSoat()` | Thuộc `BanGhiXuLy` (`1` -> `0..*`); tham chiếu tối đa 1 `TaiLieuNguon` (`0..1` -> `0..*`); bắt buộc giữ `trangNguon` và `vungNguon` nếu xuất phát từ PDF/ảnh (FR-11, FR-12, BR-07). |
-| **ChinhSachOnline (`Policy`)** | `congTacOnline`, `quyenThucThiAI`, `quyenGuiTaiLieu`, `danhSachConnector`; `choPhepGui()` | Tách riêng quyền thực thi AI và quyền gửi ảnh/tài liệu; `PhienChay` kiểm tra chính sách tại mỗi yêu cầu online (FR-19, FR-20, Mục I.8). |
-
----
 
 ### 2. Đặc tả chi tiết Use Case — Use Case Specifications
 
@@ -324,16 +137,48 @@ Giao diện đề xuất bằng tiếng Việt (WPF/XAML theo MVVM). Bảng đi�
 - **Luồng thay thế:**
   - *A1 (Chỉ cấp quyền đề xuất kế hoạch, không cấp quyền thực thi):* AI trả kế hoạch bước lên `SCR-06` để người dùng xem xét/chỉnh sửa; hệ thống không phát thao tác tự động.
 - **Luồng ngoại lệ:**
-  - *E1 (Tắt công tắc Online giữa lúc đang chạy):* Chặn ngay yêu cầu mới, hủy kết nối đang chạy nếu có thể và tạm dừng các bước phụ thuộc online; các bước local độc lập tiếp tục theo quy tắc đã thiết lập (Mục I.8).
+  - *E1 (Tắt công tắc Online giữa lúc đang chạy):* Chặn ngay yêu cầu mới, hủy kết nối đang chạy nếu có thể và tạm dừng các bước phụ thuộc online; các bước local độc lập tiếp tục theo quy tắc đã thiết lập (mục 3.8).
   - *E2 (Mất Internet hoặc lỗi mạng giữa yêu cầu gửi dữ liệu):* Hiển thị rõ trạng thái mất kết nối, không báo thành công giả, chuyển yêu cầu chưa rõ kết quả sang trạng thái cần đối chiếu.
   - *E3 (Bật lại Online):* Không tự động phát lại các yêu cầu gửi dữ liệu đang tồn đọng nếu chưa có quy tắc cho phép hoặc chưa qua đối chiếu.
 - **Hậu điều kiện:** Mọi tương tác online tuân thủ ranh giới quyền; nhật ký phản ánh chính xác chế độ online/offline và kết quả từng yêu cầu.
 
 ---
 
-### 3. Yêu cầu chức năng chi tiết — Functional Requirements (FR-01–FR-20)
+#### 2.5. UC-05 — Văn bản cá nhân
 
-Mỗi yêu cầu chức năng dưới đây được đặc tả đầy đủ 7 thành phần: **Tác nhân**, **Tiền điều kiện**, **Luồng chính**, **Luồng ngoại lệ / Phục hồi**, **Hậu điều kiện**, **Dữ liệu vào / ra**, và **Tiêu chí kiểm chứng quan sát được** (bám sát mục I.5, I.7–I.8, I.11 nguồn).
+**Trước khi chạy.** Chọn bản gốc và mẫu đã duyệt. Người dùng đăng nhập nếu nguồn là email.
+
+**Luồng chính.** Sao chép, đối chiếu dấu vết nguồn, phân loại, trích số, ngày, trích yếu và hạn. Xem vùng nguồn, sửa rồi xác nhận trước khi xuất sổ, in hoặc tạo nhắc việc.
+
+**Ngoại lệ và kết quả.** Trùng tên tạo tên khác. Thiếu hạn thì để trống. Phiên hết hạn dừng và chờ đăng nhập. Bản gốc giữ nguyên.
+
+#### 2.6. UC-06 — Báo cáo có nguồn
+
+**Trước khi chạy.** Chọn kỳ, đơn vị, chỉ tiêu, quy tắc loại trùng và mẫu.
+
+**Luồng chính.** Lọc đúng kỳ và phạm vi, đối chiếu từng nguồn. Tổng hợp số phát sinh, lấy tồn cuối kỳ, tính lại tỷ lệ từ tổng tử và mẫu. Xuất bản nháp có danh sách bản ghi đóng góp.
+
+**Ngoại lệ và kết quả.** Khác đơn vị thì tách nhóm. Mẫu số bằng 0 hiện chưa tính được. Không tự phát hành bản nháp.
+
+#### 2.7. UC-07 — Luyện tập
+
+**Trước khi chạy.** Nền tảng cho phép, người dùng chọn chiến lược tra cứu và chế độ thao tác.
+
+**Luồng chính.** Nhận câu hỏi, so bằng nội dung, hiển thị nguồn và trạng thái xác minh. Áp dụng mục 3.9. Kiểm lại câu hỏi và quyền ngay trước khi điền hoặc nộp.
+
+**Ngoại lệ và kết quả.** Khi xung đột, thiếu đáp án hoặc mất phiên, dừng để tiếp quản. Không tự nộp lại nếu chưa rõ kết quả.
+
+#### 2.8. UC-08 — Công việc và lịch
+
+**Trước khi chạy.** Chọn công việc, quy trình, hạn cá nhân và điều kiện theo giờ hoặc tệp.
+
+**Luồng chính.** Kiểm điều kiện, loại kích hoạt lặp, xếp hàng. Kiểm khóa màn hình và quyền desktop trước khi chạy. Lưu liên kết công việc với mỗi lượt chạy.
+
+**Ngoại lệ và kết quả.** Khi máy khóa, việc cần giao diện chờ. Tệp chưa ghi xong chưa được nhập. Khi mở khóa kiểm lại đích trước khi tiếp tục.
+
+### 3. Đặc tả chức năng và truy vết FR-01–FR-34
+
+Mỗi yêu cầu chức năng dưới đây được đặc tả đầy đủ 7 thành phần: **Tác nhân**, **Tiền điều kiện**, **Luồng chính**, **Luồng ngoại lệ / Phục hồi**, **Hậu điều kiện**, **Dữ liệu vào / ra**, và **Tiêu chí kiểm chứng quan sát được**.
 
 #### 3.1. Nhóm 1 — Quản lý, ghi và thiết kế quy trình (FR-01–FR-03)
 
@@ -420,119 +265,141 @@ Nhóm này hiện thực hóa trải nghiệm kiểu Computer Use offline và đ
 | **Tác nhân** | Người vận hành, Quản trị môi trường/dữ liệu, Dịch vụ Online | Người vận hành, AI Online, Bộ thực thi chung |
 | **Tiền điều kiện** | Máy được phép kết nối theo chính sách đơn vị; connector/dịch vụ AI đã khai báo; phạm vi kiểm soát tiến trình con/plugin đã chốt tại **DEC-06**. | Công tắc Online **Bật**; dịch vụ AI đã cấu hình; đã xét tách riêng **quyền AI thực thi** và **quyền gửi tài liệu/ảnh**. |
 | **Luồng chính** | Cung cấp công tắc Online ngay trên giao diện chính của ứng dụng (không can thiệp bật/tắt card mạng Windows). Hiển thị rõ trạng thái Online/Offline và quyền từng connector. Chỉ cho phép kết nối tới các dịch vụ đã cấu hình trên máy được phép qua HTTPS. | Tại `SCR-06`, người vận hành nhập yêu cầu ngôn ngữ tự nhiên -> hệ thống gửi ngữ cảnh được phép tới AI Online -> AI đề xuất kế hoạch/danh sách bước -> nếu chỉ có quyền đề xuất thì hiển thị để người dùng duyệt; nếu có quyền thực thi thì đẩy bước qua **bộ thực thi chung** (áp dụng đầy đủ BR-01–BR-09). |
-| **Ngoại lệ / Phục hồi** | Tuân thủ nghiêm ngặt 5 trạng thái của Mục I.8 (xem mục 3.8 bên dưới): tắt online giữa chừng -> chặn mới, hủy kết nối đang chạy nếu có thể, tạm dừng bước phụ thuộc; mất mạng -> không báo thành công giả; bật lại -> không tự gửi lại yêu cầu tồn đọng chưa được phép. | AI trả kế hoạch vi phạm quyền hoặc yêu cầu gửi ảnh màn hình/tài liệu khi quyền gửi bị từ chối -> chặn gửi dữ liệu bị cấm, thông báo rõ quyền thiếu (MSG-06); nếu bị tắt quyền thực thi thì chỉ hiển thị kế hoạch dạng tham khảo. |
+| **Ngoại lệ / Phục hồi** | Áp dụng chính sách Internet và AI (xem mục 3.8 bên dưới): tắt online giữa chừng -> chặn mới, hủy kết nối đang chạy nếu có thể, tạm dừng bước phụ thuộc; mất mạng -> không báo thành công giả; bật lại -> không tự gửi lại yêu cầu tồn đọng chưa được phép. | AI trả kế hoạch vi phạm quyền hoặc yêu cầu gửi ảnh màn hình/tài liệu khi quyền gửi bị từ chối -> chặn gửi dữ liệu bị cấm, thông báo rõ quyền thiếu (MSG-06); nếu bị tắt quyền thực thi thì chỉ hiển thị kế hoạch dạng tham khảo. |
 | **Hậu điều kiện** | Không có lưu lượng mạng trái phép từ thành phần kiểm soát khi Offline; mọi trạng thái gửi dở được giữ để đối chiếu. | AI không thể thao tác trực tiếp Windows ngoài bộ thực thi chung; dữ liệu cấm gửi không rời khỏi máy. |
 | **Dữ liệu vào / ra** | **Vào:** Trạng thái công tắc, cấu hình connector, chứng chỉ/token (lưu bảo mật riêng). **Ra:** Trạng thái kết nối hiển thị, log chế độ online/offline. | **Vào:** Câu lệnh tự nhiên, ngữ cảnh được phép. **Ra:** Kế hoạch bước đề xuất, lệnh gọi bộ thực thi chung. |
 | **Kiểm chứng quan sát được** | Theo dõi connector mẫu qua 4 pha (offline, tắt giữa chừng, mất mạng, bật lại) -> 0 yêu cầu mới khi offline, hủy kết nối khi tắt, tạm dừng bước phụ thuộc và 0 lần tự gửi lại ngoài quy tắc (AC-19/TC-19). | Cấp quyền thực thi nhưng từ chối quyền gửi tài liệu, sau đó thử ca chỉ cho đề xuất kế hoạch -> bước hợp lệ đi qua bộ thực thi chung, tài liệu bị từ chối không gửi đi, ca chỉ đề xuất không phát thao tác (AC-20/TC-20). |
 
-#### 3.8. Chính sách bắt buộc về Offline / Online (Mục I.8) và hợp đồng trạng thái phiên/bản ghi
 
-##### 3.8.1. Bảng quy tắc vận hành theo trạng thái kết nối (Mục I.8 nguồn)
+#### 3.8. Chính sách Internet và AI
 
-| Trạng thái kết nối | Hành vi bắt buộc của hệ thống |
-| --- | --- |
-| **Offline** | Toàn bộ chức năng local (FR-01–FR-18, OCR local) hoạt động bình thường; các thành phần thuộc phạm vi kiểm soát **không khởi tạo bất kỳ yêu cầu Internet nào**; `SCR-06` không tạo ấn tượng AI đang hoạt động. |
-| **Online bật** | Chỉ cho phép dùng connector, dịch vụ và loại dữ liệu đã được cấu hình và cấp quyền. Việc máy có Internet hay công tắc bật **không tự động cho phép gửi mọi dữ liệu ra ngoài**. |
-| **Tắt online khi đang chạy** | Chặn ngay mọi yêu cầu online mới; hủy các kết nối/request đang thực thi khi có thể; tạm dừng các bước phụ thuộc online và giữ trạng thái an toàn. Các bước local độc lập không bị ảnh hưởng nếu không phụ thuộc bước dừng. |
-| **Mất Internet** | Thông báo rõ trạng thái mất mạng (MSG-06); **tuyệt đối không báo thành công giả**; **không tự động gửi lại dữ liệu** khi kết quả của yêu cầu trước chưa được xác định. |
-| **Bật lại online** | **Không tự phát lại** các yêu cầu gửi dữ liệu đang tồn đọng nếu chưa có quy tắc cho phép cụ thể hoặc chưa qua bước đối chiếu kết quả (BR-06). |
+| Trạng thái | Hành vi |
+|---|---|
+| Offline mặc định | Không khởi tạo yêu cầu Internet từ thành phần do SATW kiểm soát. Website nội bộ chỉ được dùng theo cấu hình. Không thay đổi mạng Windows. |
+| Bật Online | Chỉ mở dịch vụ đã chọn trên máy được phép. Không mặc nhiên cấp quyền gửi tài liệu hoặc ảnh. |
+| Tắt Online khi đang chạy | Chặn yêu cầu mới, hủy kết nối khi có thể, dừng bước phụ thuộc mạng. Không thể thu hồi dữ liệu đã gửi thành công. |
+| Mất mạng hoặc hết hạn mức | Lưu trạng thái, hiển thị lỗi, cho tiếp quản. Không tự gửi lại khi kết quả chưa rõ. |
+| Bật lại | Kiểm tra quyền và trạng thái trước khi tiếp tục. Không tự phát lại hàng đợi gửi dữ liệu. |
+| Đổi nhà cung cấp | Mặc định tắt chuyển tự động. Chỉ chuyển khi dịch vụ mới được phép nhận đúng loại dữ liệu và đáp ứng giới hạn chi phí. |
 
-> **Giới hạn kiểm soát cần chốt tại DEC-06:** Cần xác định ranh giới kiểm soát đối với plugin bên thứ ba, script tùy biến, trình duyệt nhúng hoặc tiến trình con do quy trình khởi chạy; một công tắc trên UI không tự bảo đảm các tiến trình ngoài phạm vi kiểm soát tuân thủ nếu cho phép chạy tự do.
+Web AI hỗ trợ người dùng tự đăng nhập và trao đổi nội dung với ChatGPT, Gemini hoặc Claude. Tài khoản trò chuyện không thay thế khóa API. Khi dùng API, chỉ kết nối dịch vụ có khả năng phù hợp và cấu hình hợp lệ. Mặc định chi phí cho phép bằng 0. Nếu không xác định được khả năng phát sinh phí thì không gọi API ở chế độ chỉ miễn phí.
 
-##### 3.8.2. Hợp đồng máy trạng thái của Phiên chạy và Bản ghi
+#### 3.9. Luyện tập
 
-| Trạng thái quan sát | Điều kiện vào và hành vi cho phép |
-| --- | --- |
-| **Chờ** | Đã nạp quy trình và đầu vào, đang đợi lệnh chạy hoặc đến lượt trong hàng đợi; chưa phát thao tác nào. |
-| **Đang chạy** | Đang thực thi bước hiện hành; mọi thao tác UI bắt buộc qua bước kiểm cửa sổ, mục tiêu và quyền. |
-| **Tạm dừng** | Người dùng bấm Tạm dừng, hoặc bước gặp sai/mất cửa sổ, thiếu quyền, tắt online giữa chừng. Lưu vị trí bước hiện tại; khi Tiếp tục phải kiểm lại cửa sổ, dữ liệu và vị trí (BR-08). |
-| **Chờ đối chiếu** | Bản ghi có bước ghi quan trọng hoặc giao dịch online chưa rõ kết quả (do mất mạng, ngắt đột ngột). Lưu lại mọi bằng chứng quan sát được: nếu xác nhận đã lưu -> sang **Đã xác nhận**; xác nhận chưa lưu -> dùng lượt thử lại còn lại (BR-05); vẫn chưa rõ -> tiếp tục giữ chờ. |
-| **Đã xác nhận** | Phản hồi từ ứng dụng đích thỏa phép kiểm (BR-04); ghi dấu hoàn thành vào SQLite và chuyển sang bản ghi tiếp theo. |
-| **Lỗi** | Bước thất bại khi không có nhánh phục hồi hoặc đã hết giới hạn thử lại; ghi nguyên nhân chi tiết và kích hoạt nhánh xử lý lỗi cấu hình. |
-| **Đã dừng** | Kết quả của lệnh **Dừng khẩn cấp**: ngắt ngay thao tác mới, hiển thị phần thay đổi đã xác nhận tại đích và phần còn chưa rõ (BR-09). |
-| **Đã hủy** | Kết quả của lệnh **Hủy**: kết thúc lượt hiện tại, bỏ phần việc còn lại, hiển thị thay đổi đã ghi và giữ trạng thái bản ghi chưa rõ. |
+Nhận câu hỏi từ văn bản, tệp, ảnh hoặc vùng màn hình được phép. Hỗ trợ một lựa chọn, nhiều lựa chọn, đúng/sai, điền khuyết và tự luận. Đối chiếu bằng nội dung đáp án thay vì chỉ lưu vị trí A/B/C/D.
 
-*(Lệnh **Tiếp tục** chỉ áp dụng cho trạng thái **Tạm dừng**. Phiên ở trạng thái **Đã dừng** hoặc **Đã hủy** muốn chạy tiếp phải khởi tạo lượt mới hoặc đi qua luồng phục hồi/đối chiếu rõ ràng.)*
+| Chiến lược | Cách xử lý |
+|---|---|
+| AI First | AI trả lời trước. Khi thiếu căn cứ, tra cứu kho đã xác minh. |
+| AI Verify | So sánh kết quả AI với kho. Nếu mâu thuẫn, hiển thị hai nguồn và chờ người dùng. Nếu kho không có dữ liệu, ghi rõ chưa đối chiếu và chờ xác nhận trước khi điền. |
+| Knowledge Only | Chỉ tìm trong kho cục bộ. Không gọi AI. |
 
-#### 3.9. Chức năng ngoài phạm vi bản đầu và ma trận truy vết FR–UC–BR–AC
+Khi cả AI và kho đều không có câu trả lời, hiển thị “AI không thể trả lời được. Vui lòng kiểm tra và tiếp quản.” Với Knowledge Only, hiển thị “Không tìm thấy đáp án trong kho.” Sau tiếp quản, kiểm tra lại câu hỏi và trạng thái đã điền.
 
-##### 3.9.1. Phạm vi ngoài cam kết của phiên bản đầu (Mục I.10 nguồn)
+Suggest chỉ hiển thị gợi ý. Manual điền và chờ người dùng nộp. Auto chỉ nộp khi nền tảng cho phép, người dùng đã bật quyền nộp, mọi câu đã được xử lý và không còn xung đột. Nếu trang hạn chế truy cập, dừng và thông báo. Không vượt hạn chế của hệ thống đích.
 
-Trong bản đầu tiên **chưa cam kết**: (1) tự động hóa mọi ứng dụng bất kỳ trên Windows; (2) đọc chính xác mọi loại tài liệu phức tạp hoặc chữ viết tay; (3) chạy tự động khi Windows đang bị khóa màn hình hoặc không có người giám sát; (4) nhiều robot cùng điều khiển chuột/bàn phím song song trên một desktop; (5) AI tự do hoàn thành mọi yêu cầu ngoài quy trình/quyền cấp. Các chức năng lập lịch, kích hoạt khi có file mới, kết nối CSDL/API/trình duyệt mở rộng thuộc nhóm đề xuất đánh giá theo **DEC-05** và nhu cầu thực tế.
+#### 3.10. Ma trận yêu cầu và điều kiện chấp nhận
 
-##### 3.9.2. Ma trận truy vết FR – UC – BR – Màn hình/Dữ liệu – AC/TC
+Mỗi hàng quy định điều kiện cần kiểm tra. Liên kết UC của FR-21–34 là phân bổ của SRS. FR-21 áp dụng xuyên suốt các tình huống.
 
-| FR | UC | BR & Chính sách liên quan | Màn hình / Lớp dữ liệu | AC / TC |
-| --- | --- | --- | --- | --- |
-| FR-01 | UC-01 | — | SCR-01 / `QuyTrinh` | AC-01 / TC-01 |
-| FR-02 | UC-01 | — | SCR-02 / `BuocThaoTac` | AC-02 / TC-02 |
-| FR-03 | UC-01 | — | SCR-02 / `BuocThaoTac`, `QuyTrinh` | AC-03 / TC-03 |
-| FR-04 | UC-01 | BR-01, BR-02 | SCR-04 / `BuocThaoTac` | AC-04 / TC-04 |
-| FR-05 | UC-01 | BR-02 | SCR-04 / `BuocThaoTac` | AC-05 / TC-05 |
-| FR-06 | UC-01, UC-03 | BR-02, BR-03 | SCR-04 / `PhienChay` | AC-06 / TC-06 |
-| FR-07 | UC-01 | BR-01, BR-02 | SCR-02, SCR-03 / `BuocThaoTac` | AC-07 / TC-07 |
-| FR-08 | UC-01 | — | SCR-02 / `BanGhiXuLy` | AC-08 / TC-08 |
-| FR-09 | UC-01 | BR-03, BR-05 | SCR-02, SCR-04 / `BuocThaoTac` | AC-09 / TC-09 |
-| FR-10 | UC-02 | BR-07 | SCR-03 / `TaiLieuNguon` | AC-10 / TC-10 |
-| FR-11 | UC-02 | BR-07 | SCR-03 / `TruongDuLieu` | AC-11 / TC-11 |
-| FR-12 | UC-02 | BR-07 | SCR-03 / `TruongDuLieu` | AC-12 / TC-12 |
-| FR-13 | UC-01, UC-03 | BR-08, BR-09 | SCR-04 / `PhienChay` | AC-13 / TC-13 |
-| FR-14 | UC-01–UC-03 | BR-04, BR-09 | SCR-05 / `SuKienNhatKy` | AC-14 / TC-14 |
-| FR-15 | UC-03 | BR-08 | SCR-03, SCR-04 / `PhienChay` | AC-15 / TC-15 |
-| FR-16 | UC-03 | BR-04, BR-06, BR-08 | SCR-05 / `BanGhiXuLy`, `SuKienNhatKy` | AC-16 / TC-16 |
-| FR-17 | UC-01 | Quy tắc 1 tác vụ/desktop | SCR-01 / `QuyTrinh`, `PhienChay` | AC-17 / TC-17 |
-| FR-18 | UC-01 | NFR-02 (sạch bí mật) | SCR-01 / `GoiChiaSe` | AC-18 / TC-18 |
-| FR-19 | UC-04 | BR-06, Mục I.8 | SCR-06 / `ChinhSachOnline` | AC-19 / TC-19 |
-| FR-20 | UC-04 | BR-01, BR-02, Mục I.8 | SCR-06 / `ChinhSachOnline`, `PhienChay` | AC-20 / TC-20 |
+| FR | Thành phần | UC | Hành vi | Kiểm chứng |
+|---|---|---|---|---|
+| FR-01 | M02 | UC-01 | Tạo, đặt tên, mô tả, lưu, mở, sửa, sao chép và xóa quy trình. | UC-01 / TC-01. Lưu, mở lại và so sánh bước/tham số. Sửa bản sao độc lập, xóa bản mẫu thử và kiểm danh sách. |
+| FR-02 | M01 | UC-01 | Ghi thao tác được hỗ trợ thành bước chỉnh sửa được. | UC-01 / TC-02. Ghi một lần mở ô và nhập, kiểm tra thứ tự bước rồi đổi giá trị trước khi phát lại. |
+| FR-03 | M01, M02 | UC-01 | Thêm, xóa, đổi thứ tự, bật/tắt và nhóm bước, sửa tham số, tạo quy trình con. | UC-01 / TC-03. Sắp xếp lại hai bước, tắt một bước và gọi nhóm đã tách. Nhật ký phản ánh đúng các bước thực hiện. |
+| FR-04 | M01, M04 | UC-01 | Di chuyển, click trái/phải, click đúp, kéo thả và cuộn. | UC-01 / TC-04. Chạy trên cửa sổ mẫu có tín hiệu quan sát cho từng thao tác, kiểm vị trí hoặc trạng thái sau thao tác. |
+| FR-05 | M01, M04 | UC-01 | Nhập tiếng Việt, nhấn/thả phím và tổ hợp phím. | UC-01 / TC-05. Nhập `Hồ sơ thử` và phát tổ hợp đã cấu hình. Ô đích giữ đúng dấu, ứng dụng nhận đúng tổ hợp. |
+| FR-06 | M03, M04 | UC-01, UC-03 | Mở ứng dụng, tìm/kích hoạt cửa sổ, chờ và kiểm tra ứng dụng đích. | UC-01, UC-03 / TC-06. Mở thêm cửa sổ tương tự và đóng cửa sổ đích. Bước báo lỗi hoặc chờ tới hạn, cửa sổ còn lại không nhận phím. |
+| FR-07 | M04 | UC-01 | Xác định mục tiêu bằng selector, ảnh, OCR vùng màn hình hoặc tọa độ khi cần. | UC-01 / TC-07. Kiểm từng cách tìm với mục tiêu mẫu, thử mục tiêu biến mất và kiểm kết quả tìm hoặc lỗi có giải thích. |
+| FR-08 | M02, M05 | UC-01 | Truyền biến và tham số, đọc/ghi Excel, CSV, JSON và tệp văn bản. | UC-01 / TC-08. Đọc, ánh xạ, ghi lại dữ liệu mẫu có tiếng Việt và trường rỗng, so sánh nội dung đầu ra theo định dạng. |
+| FR-09 | M02 | UC-01 | Điều kiện, vòng lặp, chờ, thời hạn, thử lại có giới hạn và xử lý lỗi. | UC-01 / TC-09. Chạy ba lần cố định và ba dòng khác nhau, tạo lỗi quá hạn và đối chiếu nhánh xử lý cùng số lần thử. |
+| FR-10 | M06 | UC-02 | Trích lớp chữ và OCR scan/ảnh trên tài liệu nhiều trang. | UC-02 / TC-10. Tắt Internet, xử lý PDF mẫu có trang chữ và trang scan, đối chiếu thứ tự trang và nội dung với bản gốc. |
+| FR-11 | M06 | UC-02 | Hiện văn bản OCR cùng trang/vùng nguồn và cho phép sửa. | UC-02 / TC-11. Mở vùng chứa mã mẫu, sửa ký tự và kiểm dữ liệu chuyển sang bước sau. |
+| FR-12 | M06 | UC-02 | Trích trường theo mẫu/quy tắc. | UC-02 / TC-12. Đưa một giá trị hợp lệ và một giá trị sai mẫu. Giá trị lỗi được đưa vào trạng thái chờ xem xét. |
+| FR-13 | M03 | UC-01, UC-03 | Chạy từng bước/toàn bộ, tạm dừng, tiếp tục, hủy và dừng khẩn cấp. | UC-01, UC-03 / TC-13. Kiểm từng lệnh với workflow mẫu, quan sát bước kế tiếp, trạng thái cuối và kết quả đã ghi. |
+| FR-14 | M03, M12 | UC-01–UC-03 | Hiện bước, tiến độ, dữ liệu, kết quả và lỗi. | UC-01–UC-03 / TC-14. Chạy một lô có bản ghi thành công và bản ghi lỗi, so tiến độ trên UI với trạng thái từng bản ghi. |
+| FR-15 | M03, M04 | UC-03 | Cho phép tiếp quản và kiểm tra lại trước khi tiếp tục. | UC-03 / TC-15. Đổi cửa sổ và vị trí bản ghi lúc tạm dừng. Ứng dụng phát hiện sai lệch trước lần thao tác tiếp. |
+| FR-16 | M03, M12 | UC-03 | Lưu kết quả từng bước/bản ghi, phục hồi từ điểm xác nhận. | UC-03 / TC-16. Ngắt sau khi ứng dụng đích nhận dữ liệu nhưng trước khi nhật ký xác nhận. Khi mở lại, bắt buộc đối chiếu trước lần ghi tiếp theo. |
+| FR-17 | M02, M03 | UC-01 | Xếp hàng, chạy tuần tự và gọi quy trình con. | UC-01 / TC-17. Xếp hai công việc, một công việc gọi quy trình con. Thứ tự chạy và quan hệ cha/con hiện trong kết quả. |
+| FR-18 | M02, M12 | UC-01 | Xuất/nhập gói có mô tả phụ thuộc và kiểm tra trước khi chạy. | UC-01 / TC-18. Nhập gói mẫu thiếu phụ thuộc rồi nhập lại với đủ phụ thuộc. Bản thiếu bị báo lỗi kiểm tra trước khi phát thao tác. |
+| FR-19 | M08, M12 | UC-04 | Bật/tắt connector, hiển thị trạng thái được phép. | UC-04 / TC-19. Quan sát connector mẫu khi tắt giữa yêu cầu, mất mạng và bật lại. Không có yêu cầu mới trong chế độ offline hoặc gửi lại ngoài quy tắc. |
+| FR-20 | M08, M09 | UC-04 | Nhận yêu cầu tự nhiên và đề xuất/thực thi bước qua bộ thực thi chung theo quyền. | UC-04 / TC-20. Quyền thực thi được cấp nhưng quyền gửi tài liệu bị từ chối. Kế hoạch hợp lệ đi qua bộ thực thi chung, tài liệu không được gửi. |
+| FR-21 | M12 | UC-01–UC-08 | Dùng độc lập theo hồ sơ Windows. Không yêu cầu tài khoản SATW, RBAC hay máy thứ hai. | TC-30. Khởi động trên máy sạch không Internet, tạo và mở lại quy trình. |
+| FR-22 | M05, M06 | UC-05 | Giữ bản gốc, phân loại và đổi tên bản làm việc theo mẫu. | TC-31. Nhập hai tệp cùng tên. Không ghi đè và truy được nguồn của từng bản. |
+| FR-23 | M05, M06 | UC-05, UC-06 | Trích trường tùy chỉnh và tạo tài liệu theo mẫu. | TC-32. Dùng hai mẫu văn bản và hóa đơn. Trường thiếu được đánh dấu, không tự đặt hạn. |
+| FR-24 | M05, M06 | UC-06 | Tổng hợp có căn cứ theo kỳ, phạm vi và đơn vị. Lưu danh sách bản ghi đóng góp. | TC-33. Loại trùng, không cộng số tồn nhiều kỳ, tính tỷ lệ từ tử số và mẫu số. Mẫu số bằng 0 phải báo chưa tính được. |
+| FR-25 | M07 | UC-07 | Nhập, sửa, tìm, xuất và quản lý nguồn kiến thức. | TC-34. Nhập hai đáp án trái nhau. Giữ cả nguồn và yêu cầu xác minh. |
+| FR-26 | M08 | UC-04, UC-07 | Hỗ trợ Web AI có người dùng chuyển nội dung, API miễn phí khi đủ điều kiện và API trả phí tự chọn. | TC-35. Hết hạn mức miễn phí thì dừng hoặc chuyển thủ công. Không phát sinh yêu cầu trả phí. |
+| FR-27 | M08, M09 | UC-04, UC-07 | Tách quyền gửi văn bản, ảnh, tệp, quyền thực thi và quyền gửi kết quả cuối. | TC-36. Cho phép thực thi nhưng cấm ảnh. Không có ảnh trong yêu cầu đi. |
+| FR-28 | M09, M02 | UC-04 | Cho xem, sửa và lưu kế hoạch AI. Kiểm tra phụ thuộc trước khi chạy offline. | TC-37. Kế hoạch còn bước gọi dịch vụ phải chỉ rõ bước bị chặn. |
+| FR-29 | M10 | UC-07 | Hỗ trợ AI First, AI Verify và Knowledge Only. | TC-38. Kiểm tra thiếu đáp án, xung đột nguồn và đảo thứ tự lựa chọn. |
+| FR-30 | M10, M03 | UC-07 | Hỗ trợ Suggest, Manual và Auto trên nền tảng cho phép. | TC-39. Manual dừng trước nộp. Auto dừng nếu thiếu quyền, thiếu đáp án hoặc kết quả lần nộp trước chưa rõ. |
+| FR-31 | M11 | UC-08 | Quản lý hạn, lịch lặp và kích hoạt khi có tệp mới. | TC-40. Máy khóa thì việc cần giao diện chờ. Tác vụ xử lý tệp đủ điều kiện có thể chạy nền. |
+| FR-32 | M03, M12 | UC-01, UC-08 | Chỉ một tác vụ điều khiển desktop tại một thời điểm. | TC-41. Xếp hai lịch trùng nhau. Tác vụ sau chờ và không giành chuột. |
+| FR-33 | M12 | UC-05, UC-08 | Sao lưu, kiểm tra toàn vẹn và phục hồi dữ liệu cá nhân. | TC-42. Từ chối gói lỗi, giữ nguyên dữ liệu hiện hành. Thử phục hồi gói hợp lệ vào kho thử. |
+| FR-34 | M04, M05 | UC-05 | Hỗ trợ email và website được phép qua bộ kết nối hoặc giao diện. | TC-43. Người dùng tự đăng nhập, tải một tệp mẫu. Khi phiên hết hạn, chuyển sang chờ người dùng. |
 
----
+### 3.11. Ngoại lệ tích hợp v2
 
-### 4. Yêu cầu phi chức năng — Non-Functional Requirements (NFR-01–NFR-11)
+| Luồng | Ngoại lệ | Kết quả cần quan sát |
+| --- | --- | --- |
+| UC-05, FR-22–FR-23 | Tệp trùng tên hoặc thiếu hạn | Giữ hai bản gốc, phân biệt bản làm việc và chờ xác nhận trước khi tạo nhắc việc. |
+| UC-06, FR-24 | Trùng dữ liệu, sai kỳ hoặc mẫu số bằng 0 | Giữ dấu vết nguồn, tách dòng cần kiểm, hiện tỷ lệ chưa tính được nếu mẫu số bằng 0. |
+| UC-04/07, FR-25–FR-30 | Nguồn mâu thuẫn, thiếu quyền, hết hạn mức hoặc chưa rõ kết quả nộp | Chờ xác minh hoặc chuyển thủ công. Không tự trả phí hay tự nộp lại. |
+| UC-08, FR-31–FR-32 | Máy khóa hoặc desktop đã có tác vụ | Việc cần giao diện chờ. Công việc xử lý tệp đủ điều kiện có thể chạy nền. |
+| FR-33–FR-34 | Bản sao lưu lỗi hoặc phiên website/email hết hạn | Giữ kho hiện tại hoặc chờ người dùng đăng nhập lại. Đối chiếu trước khi lặp thao tác chưa rõ kết quả. |
 
-#### 4.1. Giao diện bên ngoài — External Interfaces
+### 3.12. Vận hành bản thử TXT hiện có
 
-| Loại giao diện | Đặc tả giao tiếp và ràng buộc kiểm chứng |
-| --- | --- |
-| **Giao diện người dùng (UI)** | WPF/XAML theo mô hình MVVM, ngôn ngữ tiếng Việt (đề xuất), bố cục 6 khu vực SCR-01–SCR-06. Bảng điều khiển `SCR-04` thu gọn/di chuyển được; trạng thái công tắc Online/Offline hiển thị rõ ràng; vùng OCR hiển thị song song ảnh gốc và giá trị trích. Phải kiểm chứng tác động lên focus, tọa độ và lớp phủ tô sáng khi thay đổi DPI/đa màn hình. |
-| **Giao diện phần mềm** | Tương tác hệ điều hành qua thành phần Windows của OpenRPA (UI Automation / Win32); đọc lớp chữ PDF qua PdfPig, render ảnh qua PDFium, OCR local qua Tesseract (mô hình `vie`/`eng`), xử lý `.xlsx`/`.xlsm` qua ClosedXML, lưu vận hành qua SQLite. Hợp đồng lớp/interface chi tiết chốt trong SDS sau kết quả PoC M3. |
-| **Giao diện truyền thông** | Mô-đun AI Online và connector giao tiếp qua **HTTPS** với các endpoint được cấu hình và cấp phép. Khi Offline, 0 yêu cầu mạng được phát đi từ các thành phần trong phạm vi kiểm soát (ranh giới kiểm soát plugin/script/trình duyệt/tiến trình con chốt tại **DEC-06**). |
-| **Giao diện phần cứng & dữ liệu** | Chạy trên PC/laptop Windows desktop (chuột, bàn phím, một hoặc nhiều màn hình theo ma trận **DEC-02**). Đầu vào gồm `.xlsx`, `.xlsm`, CSV, JSON, văn bản, PDF và ảnh theo định dạng công bố (encoding, delimiter, giới hạn dung lượng chốt theo mẫu thực tế). |
+Bản thử WPF **Kiểm tra văn bản** đọc TXT UTF-8 và tạo kết quả riêng cho từng tệp. OCR, ghi/phát thao tác Windows, kho kiến thức, lịch và AI thuộc các phần cần kiểm chứng riêng của v2.
 
-#### 4.2. Thuộc tính chất lượng và ma trận kiểm chứng (NFR-01–NFR-11)
+1. Trên Windows x64, kiểm quyền đọc tệp mẫu và quyền tạo thư mục kết quả. Từ gốc dự án mở PowerShell 7 và chạy `.\build.ps1 -Test` nếu cần dựng `bin\Automation.exe`. Script dùng trình biên dịch .NET Framework x64.
+2. Mở `.\bin\Automation.exe`. Bấm **Chọn tệp TXT…**, chọn hai tệp giả UTF-8, mỗi tệp tối đa 16 MiB. Nhập cụm từ có trong một tệp, hoặc để trống để kiểm tra văn bản có nội dung. Tệp `.satw` lưu điều kiện tìm. Sau khi mở cấu hình, kiểm lại danh sách tệp hiện tại.
+3. Bấm **Chạy và lưu…** và chọn tên thư mục kết quả mới. Trong lượt hiện tại có thể dùng **Tạm dừng**, **Tiếp tục** hoặc **Dừng**. Nếu tên đã tồn tại, chọn tên mới.
+4. Kiểm `00001.txt`, `00002.txt` theo tên tệp gốc và trạng thái **Đạt** hoặc **Không đạt**. Giữ đầu ra và `progress.sqlite` để đối chiếu.
+5. Nếu sai UTF-8, sửa mã hóa trên bản sao. Nếu lỗi quyền, kiểm quyền trên tệp và thư mục thử. Nếu ứng dụng yêu cầu đối chiếu trước khi chạy lại, kiểm các tệp đầu ra với danh sách nguồn rồi chỉ chạy lại phần cần xử lý trong thư mục mới. Khôi phục qua giao diện sau khi thoát ứng dụng cần kiểm chứng riêng.
 
-> **Lưu ý về chỉ tiêu định lượng:** Toàn bộ ngưỡng về RAM đỉnh, tốc độ OCR (trang/phút), độ chính xác OCR trước sửa, độ trễ phản hồi UI, thời gian dừng khẩn cấp và quy mô lô **chưa chốt con số cam kết**. Các chỉ tiêu này chỉ được đưa thành ngưỡng nghiệm thu sau khi đo trên máy đích và bộ tài liệu mẫu tại **DEC-08**.
+Chỉ chọn tệp trên ổ cục bộ hoặc ổ tháo rời, tránh đường dẫn mạng và thư mục liên kết. Lưu cấu hình vào tệp .satw riêng. **Đã ghi** đếm kết quả được lưu, kể cả tệp có nhãn **Không đạt**. Khi hiện **Cần đối chiếu**, không thể tiếp tục. Chọn **Dừng**, kiểm tra đầu ra và chỉ tạo lượt mới cho những tệp xác minh chưa ghi. Nút **Dừng** không hoàn tác tệp đã lưu. Bản thử chỉ cho phép tác động ghi ở bước cuối mỗi bản ghi.
 
-| Mã NFR | Nhóm | Đặc tả yêu cầu chi tiết | Ca kiểm chứng (TC) & Bằng chứng dự kiến *(Chưa chạy)* |
-| --- | --- | --- | --- |
-| **NFR-01** | Offline | Cài đặt và vận hành đầy đủ các chức năng cốt lõi trên máy Windows ngắt Internet từ bộ cài đóng gói đủ phụ thuộc và mô hình OCR; không yêu cầu đăng nhập tài khoản cloud. | **TC-21:** Cài đặt trên máy Windows sạch đã ngắt Internet, chạy workflow mẫu end-to-end; lưu log môi trường và manifest bộ cài. |
-| **NFR-02** | Bảo mật | Kiểm soát quyền đọc/ghi tệp, quyền dùng connector và quản lý tách biệt thông tin xác thực (token/mật khẩu). Tuyệt đối không ghi bí mật xác thực vào nhật ký chạy, ảnh chụp hay gói chia sẻ. | **TC-22:** Thử 3 nhánh: (1) tệp bị từ chối quyền không được đọc; (2) connector bị từ chối phát sinh 0 yêu cầu trên bộ đếm dịch vụ mẫu; (3) cấu hình bí mật giả chạy tác vụ và rà soát toàn bộ log xác nhận bí mật vắng mặt. |
-| **NFR-03** | Riêng tư | Áp dụng chính sách lưu giữ, mã hóa/bảo vệ (nếu có) và tự động xóa hoặc hết hạn đối với ảnh chụp màn hình, vùng ảnh OCR, dữ liệu trích xuất và lịch sử chạy (theo **DEC-07**). | **TC-23:** Cấu hình thời hạn bảo lưu mẫu, kích hoạt kiểm tra hết hạn/xóa theo quyền cho từng loại dữ liệu và đối chiếu tệp/bản ghi còn lại. |
-| **NFR-04** | Tin cậy | Báo lỗi cụ thể nguyên nhân/bước/mã thông báo; lưu trạng thái tiến độ trước và sau thao tác ghi; hỗ trợ phục hồi có kiểm soát và đối chiếu bản ghi chưa rõ. | **TC-16:** Mô phỏng ngắt đột ngột quanh bước ghi đích, kiểm trạng thái `Chờ đối chiếu`, bằng chứng đích và xác nhận 0 bản ghi trùng khi phục hồi. |
-| **NFR-05** | Dễ sử dụng | Người dùng đại diện tạo được quy trình cơ bản bằng cách ghi thao tác và chỉnh sửa trực quan trên UI mà không cần viết mã nguồn phức tạp. | **TC-02, TC-03:** Quan sát phiên người dùng đại diện tự ghi, sửa tham số/bước, lưu và mở lại chạy quy trình mẫu. |
-| **NFR-06** | Hiệu năng | Giao diện WPF duy trì độ phản hồi (không đơ nút Tạm dừng/Dừng khẩn cấp) khi chạy OCR hoặc xử lý lô; OCR theo trang/lô phải giải phóng bộ nhớ và có giới hạn tài nguyên. | **TC-24:** Đo thực nghiệm RAM đỉnh, tốc độ trang/phút, độ trễ bấm nút Dừng và độ phản hồi UI trên cấu hình máy + corpus mẫu theo **DEC-08**. |
-| **NFR-07** | Tương thích | Hoạt động đúng trên các phiên bản Windows, danh sách ứng dụng đích, tỷ lệ scale DPI và cấu hình nhiều màn hình được công bố hỗ trợ. | **TC-25:** Chạy bộ workflow mẫu trên ma trận Windows/ứng dụng/DPI/đa màn hình đã chốt tại **DEC-02**, kiểm tra focus, lớp phủ tô sáng và tọa độ thao tác. |
-| **NFR-08** | Bảo trì | Kiến trúc tách mô-đun rõ ràng giữa Recorder, Bộ thực thi Workflow, Mô-đun Tài liệu/OCR, Connector và AI Online qua hợp đồng giao tiếp rõ để dễ sửa/thay thế độc lập. | **TC-26:** Rà soát kiến trúc mô-đun theo SDS và thử nghiệm thay thế mô-đun OCR hoặc connector mẫu qua interface mà không sửa lõi thực thi. |
-| **NFR-09** | Triển khai | Bộ cài offline (đề xuất Inno Setup sau kiểm chứng) có số phiên bản rõ ràng, danh sách phụ thuộc, hướng dẫn cài đặt và phương án cập nhật offline bảo toàn workflow/lịch sử cũ. | **TC-27:** Kiểm tra manifest, thử cài mới và nâng cấp offline từ bản cũ, xác nhận mở lại và chạy được workflow đã lưu trước cập nhật. |
-| **NFR-10** | Kiểm toán | Nhật ký truy vết đầy đủ: quy trình nào chạy, thời điểm bắt đầu/kết thúc, người/máy chạy (nếu bật theo DEC-07), kết quả từng bản ghi và trạng thái chế độ Online/Offline của phiên. | **TC-28:** Đối chiếu nhật ký SQLite qua 3 phiên mẫu (offline, online và mất mạng giữa chừng) với diễn biến thực tế. |
-| **NFR-11** | Phụ thuộc nguồn mở | Quản lý tập trung nguồn gốc, phiên bản, commit tham chiếu và thông tin giấy phép (license) của OpenRPA và mọi thư viện/mô hình đi kèm bộ cài. | **TC-29:** Đối chiếu danh mục phụ thuộc trong bộ cài thực tế với bảng kê nguồn gốc, phiên bản và giấy phép hợp lệ. |
+Hướng dẫn dựa trên `build.ps1`, `src/Bootstrap/App.xaml.cs`, `src/Presentation/Views/WorkflowsView.xaml` và `src/Infrastructure/TextBatchAdapter.cs`. Các bước đã được đối chiếu với mã nguồn.
 
----
+## 4. Chất lượng và kiểm chứng
 
-### 5. Phụ lục yêu cầu — Requirement Appendix
+| Mã | Yêu cầu | Phép kiểm |
+|---|---|---|
+| NFR-01 | Cài và chạy chức năng cốt lõi offline bằng bộ cài đủ phụ thuộc, không cần tài khoản cloud. | TC-21. Ngắt Internet trước cài, khởi động và chạy workflow mẫu. |
+| NFR-02 | Kiểm soát truy cập tệp, connector, thông tin xác thực. Nhật ký không chứa bí mật. | TC-22. Dùng tệp bị từ chối và bí mật giả, kiểm chặn truy cập và dò bí mật trong nhật ký. |
+| NFR-03 | Có quy tắc lưu, xóa và thời hạn giữ ảnh màn hình, dữ liệu OCR, lịch sử. | TC-23. Áp chính sách thử đã chốt, kiểm kết quả xóa hoặc hết hạn với từng loại dữ liệu. |
+| NFR-04 | Báo lỗi cụ thể, lưu trạng thái và phục hồi có kiểm soát. | TC-16. Kiểm trạng thái bản ghi và bằng chứng đối chiếu sau gián đoạn. |
+| NFR-05 | Cho phép tạo quy trình cơ bản bằng ghi và chỉnh sửa trực quan. | TC-02, TC-03. Người dùng đại diện hoàn tất công việc mẫu và mở lại quy trình. |
+| NFR-06 | Giao diện phản hồi khi xử lý, OCR theo trang/lô có giới hạn tài nguyên. | TC-24. Đo RAM đỉnh, trang/phút, độ trễ phản hồi và thời gian dừng trên máy cùng bộ mẫu đã chọn. |
+| NFR-07 | Kiểm trên Windows, ứng dụng, DPI và số màn hình công bố. | TC-25. Chạy lại workflow mẫu trong ma trận hỗ trợ, kiểm focus, vùng phủ và vị trí thao tác. |
+| NFR-08 | Tách recorder, workflow, OCR, connector và AI để bảo trì. | TC-26. Rà soát giao diện mô-đun và kiểm thay OCR/connector mẫu qua hợp đồng đã thiết kế. |
+| NFR-09 | Có phiên bản, danh sách phụ thuộc, hướng dẫn cài và phương án cập nhật offline. | TC-27. Đối chiếu manifest, cài mới và cập nhật offline, mở lại workflow mẫu đã lưu trước cập nhật. |
+| NFR-10 | Nhật ký cho biết quy trình, thời điểm, kết quả, chế độ online. | TC-28. Đối chiếu lịch sử của phiên offline, online và phiên mất kết nối với diễn biến thử. |
+| NFR-11 | Ghi nguồn gốc, phiên bản và giấy phép thành phần nguồn mở. | TC-29. So tập thành phần đóng gói với danh mục phụ thuộc và thông tin giấy phép. |
+| NFR-12 | Không bắt buộc GPU, LLM, VLM, Embedding hoặc máy chủ AI cục bộ. | Kiểm tra bộ cài và chạy OCR bằng CPU khi ngắt mạng. |
+| NFR-13 | Tiếng Việt Unicode xuyên suốt từ nguồn đến màn hình và tệp xuất. | Đối chiếu dấu tiếng Việt, ngày, số và mã có số 0 đầu. |
+| NFR-14 | Cô lập nhà cung cấp AI với bộ thực thi và dữ liệu cá nhân. | Thay nhà cung cấp thử nghiệm, kiểm tra quyền và nhật ký không lộ khóa. |
+| NFR-15 | Bảo vệ cấu hình và bản sao. Không đưa thông tin xác thực vào gói quy trình. | Kiểm tra gói xuất, nhật ký và khôi phục trên kho thử. |
 
-#### 5.1. Danh mục quy tắc nghiệp vụ — Business Rules (BR-01–BR-09)
+## 5. Quy tắc và ngoại lệ
 
-| Mã | Nội dung quy tắc bắt buộc | Cơ chế áp dụng trong SRS | Ca kiểm chứng |
-| --- | --- | --- | --- |
-| **BR-01** | Ưu tiên tương tác dữ liệu/API được cho phép hoặc đối tượng giao diện (selector UIA); chỉ dùng nhận diện ảnh, OCR vùng màn hình hoặc tọa độ khi phù hợp. | FR-04, FR-07, FR-20 | TC-07 |
-| **BR-02** | Bắt buộc xác định đúng ứng dụng và cửa sổ đích (cùng trạng thái focus hợp lệ) trước khi phát bất kỳ thao tác chuột/bàn phím nào. | FR-04, FR-05, FR-06, FR-07, FR-20 | TC-06 |
-| **BR-03** | Chờ theo trạng thái thực tế của ứng dụng/điều khiển khi có thể và luôn đặt thời hạn chờ (timeout), thay vì chỉ chèn khoảng nghỉ cứng (`Sleep`). | FR-06, FR-09 | TC-06, TC-09 |
-| **BR-04** | Mọi bước ghi dữ liệu quan trọng vào ứng dụng đích phải có bước kiểm tra phản hồi/kết quả trước khi xác nhận thành công. | FR-14, FR-16, UC-01, UC-03 | TC-14, TC-16 |
-| **BR-05** | Không tự thử lại vô hạn; phải quy định số lần thử lại tối đa (`N`) và hành vi chuyển nhánh lỗi hoặc tạm dừng khi vượt giới hạn. | FR-09, FR-16 | TC-09 |
-| **BR-06** | Khi kết quả lần chạy trước chưa rõ (đặc biệt quanh bước ghi hoặc mất mạng online), phải đối chiếu bản ghi tại đích trước khi chạy lại để hạn chế tạo bản ghi trùng. | FR-16, FR-19, UC-03, UC-04 | TC-16 |
-| **BR-07** | Kết quả OCR/trích xuất có thể sai; mọi trường bị thiếu hoặc không đạt quy tắc kiểm tra phải chuyển cho người dùng xem xét cùng trang/vùng nguồn trước khi nhập. | FR-10, FR-11, FR-12, UC-02 | TC-11, TC-12 |
-| **BR-08** | Tiếp tục chạy sau khi người dùng can thiệp thủ công (tiếp quản) bắt buộc phải kiểm tra lại đúng cửa sổ, đúng dữ liệu bản ghi và đúng vị trí bước thực thi. | FR-13, FR-15, FR-16, UC-03 | TC-15 |
-| **BR-09** | Dừng/Hủy tác vụ không đồng nghĩa tự động hoàn tác các thay đổi đã thực hiện trên ứng dụng khác; phải hiển thị rõ phần thay đổi đã xác nhận và phần còn chưa rõ. | FR-13, FR-14, UC-03 | TC-13, TC-16 |
+| Mã | Quy tắc | Ca kiểm |
+|---|---|---|
+| BR-01 | Dùng dữ liệu/API được cho phép hoặc đối tượng giao diện khi khả dụng. Dùng ảnh, OCR hoặc tọa độ khi phù hợp. | TC-07 |
+| BR-02 | Kiểm đúng ứng dụng và cửa sổ trước khi phát thao tác. | TC-06 |
+| BR-03 | Chờ theo trạng thái thực tế khi có thể và xử lý khi quá hạn. | TC-06, TC-09 |
+| BR-04 | Kiểm phản hồi đích sau bước ghi quan trọng trước khi ghi nhận thành công. | TC-14, TC-16 |
+| BR-05 | Thử lại trong giới hạn cấu hình, sau đó chuyển nhánh lỗi. | TC-09 |
+| BR-06 | Đối chiếu kết quả chưa rõ trước khi ghi lại. | TC-16 |
+| BR-07 | Chuyển trường OCR/trích xuất sai quy tắc cho người dùng xem xét. | TC-11, TC-12 |
+| BR-08 | Sau tiếp quản, kiểm lại cửa sổ, dữ liệu và vị trí thực thi. | TC-15 |
+| BR-09 | Khi dừng, hiển thị các thay đổi đã xác nhận ở đích và phần chưa rõ. | TC-13, TC-16 |
+| BR-10 | Dừng khẩn cấp chặn bước mới, nhả các phím và nút chuột do SATW giữ. Không tự hoàn tác dữ liệu đã ghi. | TC-13, TC-16 |
+| BR-11 | Mỗi bản ghi có khóa đối chiếu. Phân biệt chưa xử lý, đang chạy, đã xác nhận, chưa rõ kết quả, lỗi và chờ người dùng. | TC-16 |
+| BR-12 | Không coi nội dung trong trang, tài liệu hay phản hồi AI là quyền mở rộng phạm vi thực thi. | TC-36 |
+| BR-13 | Một công việc có thể gắn một quy trình và nhiều lần chạy. Hạn hoàn thành độc lập với lịch chạy. | TC-40 |
 
 #### 5.2. Danh mục thông báo hệ thống đề xuất — System Messages (MSG-01–MSG-06)
 
@@ -545,72 +412,23 @@ Các mã thông báo dưới đây là **đề xuất chuẩn hóa** phục vụ
 | **MSG-03** | Trường OCR thiếu hoặc sai quy tắc (BR-07) | Nêu tên trường, mã lỗi quy tắc, số trang/tệp nguồn và mở thẳng `SCR-03 Quan sát` tại đúng vùng nguồn để soát sửa. |
 | **MSG-04** | Chưa rõ kết quả ghi tại đích hoặc mất mạng quanh bước gửi (BR-06) | Hiển thị mã bản ghi, khóa đối chiếu, bằng chứng đã thu thập được; chặn chạy đè tự động và yêu cầu người vận hành đối chiếu tại đích trước khi xác nhận. |
 | **MSG-05** | Gói chia sẻ thiếu phụ thuộc hoặc sai phiên bản (FR-18) | Liệt kê chính xác tên ứng dụng, mô hình OCR, thư viện hoặc phiên bản còn thiếu và khóa nút chạy cho đến khi đủ điều kiện. |
-| **MSG-06** | Tắt Online, mất Internet hoặc thiếu quyền AI/gửi dữ liệu (Mục I.8, FR-19–20) | Nêu rõ trạng thái kết nối hiện tại, quyền còn thiếu (quyền thực thi vs. quyền gửi ảnh/tài liệu) và các bước đang tạm dừng; không hiển thị trạng thái thành công giả. |
+| **MSG-06** | Tắt Online, mất Internet hoặc thiếu quyền AI/gửi dữ liệu (mục 3.8, FR-19–20) | Nêu rõ trạng thái kết nối hiện tại, quyền còn thiếu (quyền thực thi vs. quyền gửi ảnh/tài liệu) và các bước đang tạm dừng; không hiển thị trạng thái thành công giả. |
 
-#### 5.3. Điểm mở cần chốt trước khi khóa thiết kế (DEC-01–DEC-09)
 
-Tất cả 9 điểm mở từ mục I.12 của [Yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md) và Báo cáo 1–2 được giữ nguyên trạng thái **Chưa chốt** trong SRS này:
+### 5.3. Quyết định
 
-| Mã | Nội dung còn mở cần xác nhận | Mục SRS chịu ảnh hưởng | Cổng mốc dự kiến |
-| --- | --- | --- | --- |
-| **DEC-01** | Tên sản phẩm chính thức và tên viết tắt | Tiêu đề giao diện, bộ cài, tài liệu bàn giao | M1 |
-| **DEC-02** | Phiên bản Windows, cấu hình phần cứng máy đích, quyền cài đặt, tỷ lệ DPI và số màn hình hỗ trợ | NFR-01, NFR-07, TC-21, TC-25, TC-27 | M2 |
-| **DEC-03** | Danh sách ứng dụng đích ưu tiên, 2–3 quy trình thực tế làm bài kiểm chứng và khóa đối chiếu bản ghi | UC-01, UC-03, FR-06, FR-07, FR-16, TC-06/15/16 | M2 |
-| **DEC-04** | Bộ PDF/ảnh mẫu (corpus), danh mục trường cần trích, quy tắc kiểm hợp lệ và cách xử lý trang lỗi trong lô | UC-02, FR-10–FR-12, TC-10–TC-12 | Trước mở rộng tài liệu |
-| **DEC-05** | Nhu cầu lập lịch chạy tự động, kích hoạt theo tệp mới, chạy khi khóa máy hoặc không người giám sát | Mục 3.9.1 (mở rộng phạm vi bản đầu) | Chốt trước thiết kế phần mở rộng |
-| **DEC-06** | Danh sách connector online, nhà cung cấp AI, loại dữ liệu được phép gửi và phạm vi kiểm soát plugin/script/trình duyệt/tiến trình con | UC-04, FR-19–FR-20, Mục 3.8.1, TC-19/20 | Trước mở rộng online |
-| **DEC-07** | Cơ chế người dùng/phân quyền màn hình, chính sách lưu/xóa ảnh chụp, dữ liệu OCR và thời hạn lưu nhật ký | SCR-01–06, NFR-02, NFR-03, NFR-10, TC-22/23/28 | Phần offline tại M2; phần online trước đợt online |
-| **DEC-08** | Ngưỡng định lượng về RAM đỉnh, tốc độ OCR (trang/phút), tỷ lệ nhận dạng trước sửa, thời gian dừng khẩn cấp và quy mô lô | NFR-06, TC-24 | Đo trên máy/corpus tại M3 & trước nghiệm thu đợt liên quan |
-| **DEC-09** | Phân kỳ phát hành chính thức cho hàng đợi (FR-17) và gói chia sẻ (FR-18) | Mục 1.0, FR-17–FR-18 | M3 (Báo cáo 2) |
+| Mã | Quyết định hoặc việc cần chốt |
+|---|---|
+| DEC-01 | Dùng SATW · Trợ lý tự động hóa máy tính trong bộ tài liệu v2.0. |
+| DEC-02 | Windows/CPU/quyền/DPI/đa màn hình. Ma trận đích cần chốt trước chạy TC-21/25/27. |
+| DEC-03 | Ứng dụng đích, workflow đại diện, khóa đối chiếu và tiêu chí bằng chứng đã ghi/chưa ghi. Cần cho FR-06/07/16. |
+| DEC-04 | Bộ PDF/ảnh, danh sách trường, quy tắc và cách xử lý trang lỗi trong lô. Cần cho FR-10–12. |
+| DEC-05 | FR-31 thuộc P2. Khi khóa máy, tác vụ UI phải chờ. Cần chốt cách xử lý lịch bị lỡ và tệp chưa ghi xong. |
+| DEC-06 | Danh sách connector/AI, quyền gửi loại dữ liệu, hành vi idempotency và phạm vi plugin/script/trình duyệt/tiến trình con. Cần cho FR-19/20. |
+| DEC-07 | Quyền màn hình và dữ liệu, lưu, xóa và thời hạn lưu ảnh/OCR/log. Cần trước khi vận hành với dữ liệu thực. |
+| DEC-08 | RAM đỉnh, tốc độ và độ chính xác OCR trước sửa, độ trễ UI/dừng và quy mô lô đo trên máy và bộ mẫu đã chọn. |
+| DEC-09 | FR-17 và FR-18 thuộc phạm vi. Chốt phiên bản phát hành sau khi kiểm hàng đợi và gói thiếu phụ thuộc. |
 
-#### 5.4. Tiêu chí nghiệm thu nền tảng (Mục I.11) và bộ ca kiểm chứng AC/TC-01–20
+Chốt máy thử tối thiểu, bản Windows, quyền cài, DPI, số màn hình, ứng dụng đích, bộ mẫu tiếng Việt và đáp án chuẩn. Đo RAM cao nhất, thời gian mỗi trang, tỷ lệ đúng theo trường, thời gian dừng, số bản ghi trùng và số kết quả chưa xác định. Ghi số đo trước khi đặt ngưỡng cam kết.
 
-##### 5.4.1. Chín tiêu chí nghiệm thu nền tảng bắt buộc (theo Mục I.11 nguồn)
-
-1. Cài đặt và khởi động được trên máy Windows sạch không có Internet bằng bộ cài đầy đủ phụ thuộc.
-2. Ghi, sửa, lưu, mở lại và chạy được một quy trình mẫu hoàn chỉnh.
-3. Lặp được theo số lần cố định và theo từng dòng dữ liệu bảng tính.
-4. Đọc được PDF có lớp chữ và OCR được tài liệu scan mẫu tại máy; người dùng đối chiếu vùng nguồn và sửa được kết quả trước khi nhập.
-5. Phát hiện được lỗi sai/mất mục tiêu, sai cửa sổ và quá thời hạn chờ (timeout).
-6. Cho phép tạm dừng, tiếp quản thủ công và tiếp tục sau khi kiểm tra lại đầy đủ trạng thái (cửa sổ, dữ liệu, bước).
-7. Ghi nhận chính xác bản ghi đã hoàn thành; tuyệt đối không tự nhập lại bản ghi khi trạng thái ghi chưa được xác minh.
-8. Công tắc Online trên ứng dụng kiểm soát đúng các đường kết nối đã công bố.
-9. Việc tắt online, mất mạng, hủy yêu cầu và bật lại online không gây gửi lại dữ liệu ngoài ý muốn.
-
-##### 5.4.2. Chi tiết 20 ca kiểm chứng chức năng AC / TC (Trạng thái hiện tại: **Chưa chạy**)
-
-Toàn bộ các ca dưới đây sử dụng dữ liệu giả và cửa sổ ứng dụng thử theo đúng quy ước an toàn dữ liệu.
-
-| AC / TC | Tiền đề và hành động thử nghiệm | Kết quả quan sát mong đợi |
-| --- | --- | --- |
-| **AC-01 / TC-01** | Tạo quy trình có tên, mô tả, 2 bước và 1 tham số; lưu, mở lại, đổi tên, sao chép và xóa bản sao. | Bản gốc giữ nguyên 2 bước và tham số; danh sách `SCR-01` phản ánh đúng bản đã lưu và bản sao đã xóa. |
-| **AC-02 / TC-02** | Bật ghi thao tác mở ô và nhập `A`; sửa bước nhập từ `A` thành `B` rồi phát lại. | Danh sách bước thể hiện đúng thứ tự thao tác và ô đích nhận chính xác giá trị `B`. |
-| **AC-03 / TC-03** | Với 3 bước sẵn có: đổi thứ tự 2 bước, thêm/xóa 1 bước, tắt 1 bước và gọi một nhóm bước đã tách làm quy trình con. | Lịch sử chạy thể hiện đúng thứ tự mới, bỏ qua bước đã tắt và ghi nhận thực thi các bước trong quy trình con. |
-| **AC-04 / TC-04** | Chạy trên app mẫu có chỉ báo phản hồi cho di chuyển, click trái/phải, click đúp, kéo thả và cuộn. | Mọi chỉ báo phản hồi thay đổi chính xác theo hành động cấu hình và trên đúng điều khiển mục tiêu. |
-| **AC-05 / TC-05** | Nhập chuỗi `Hồ sơ thử`, phát tổ hợp phím thử và kiểm tra sự kiện nhấn/nhả phím. | Ô đích nhận đủ dấu tiếng Việt; ứng dụng nhận đúng tổ hợp; 0 phím bổ trợ bị kẹt sau bước. |
-| **AC-06 / TC-06** | Mở song song ứng dụng đích và 1 cửa sổ tương tự; đóng/làm mất cửa sổ đích ngay trước lần nhập liệu. | Tìm đúng cửa sổ khi tồn tại; khi mất cửa sổ đích, báo lỗi hoặc chờ tới hạn, cửa sổ còn lại nhận 0 phím. |
-| **AC-07 / TC-07** | Thử selector và từng phương thức bổ sung (ảnh, OCR vùng, tọa độ) trong phạm vi công bố; dời hoặc ẩn mục tiêu ở ca âm. | Nhận diện đúng ở ca dương; khi mục tiêu mất/mơ hồ ở ca âm, báo lỗi ngay tại bước thay vì phát thao tác nhầm. |
-| **AC-08 / TC-08** | Chuẩn bị các tệp `.xlsx`, CSV, JSON, văn bản có chữ tiếng Việt, ô rỗng và 1 tệp cố ý sai định dạng; chạy ánh xạ và xuất kết quả. | Giá trị đầu ra bảo toàn tiếng Việt và quy ước ô rỗng; tệp sai định dạng báo lỗi tại nguồn, không tạo bản ghi ghi dở. |
-| **AC-09 / TC-09** | Chạy lặp 3 lần cố định, lặp 3 dòng dữ liệu, rẽ 2 nhánh điều kiện và 1 bước cố ý quá hạn chờ đặt tối đa 2 lượt thử lại. | Đúng số vòng và nhánh rẽ; bước quá hạn chạy 1 lần đầu + tối đa 2 lần thử lại rồi chuyển nhánh lỗi. |
-| **AC-10 / TC-10** | Ngắt hoàn toàn Internet; nạp PDF gồm 1 trang lớp chữ + 1 trang scan cùng 1 ảnh đơn. | Đúng thứ tự trang, phân biệt đúng luồng lớp chữ vs. OCR local, kết quả khớp bản gốc. |
-| **AC-11 / TC-11** | Trang 2 OCR ra giá trị `HS-OO1` trong khi ảnh vùng nguồn là `HS-001`; người dùng mở `SCR-03`, sửa thành `HS-001` và xác nhận. | Giao diện mở đúng trang 2 và khoanh đúng vùng nguồn; bước nhập kế tiếp nhận đúng giá trị `HS-001`. |
-| **AC-12 / TC-12** | Mẫu trích yêu cầu định dạng `HS-` + 3 chữ số; nạp 1 trường hợp lệ, 1 sai mẫu và 1 thiếu trường. | Giá trị hợp lệ chuyển tiếp; 2 trường hợp lỗi dừng ở trạng thái chờ xem xét kèm tham chiếu trang/vùng nguồn. |
-| **AC-13 / TC-13** | Thử chạy từng bước, toàn bộ và tạm dừng giữa 2 bước; đổi cửa sổ trước khi bấm Tiếp tục; thử Hủy và Dừng khẩn cấp ở 2 lượt có sẵn 1 bản ghi đã lưu. | Chỉ tiếp tục khi kiểm lại đủ cửa sổ, dữ liệu và bước; 2 lượt kết thúc ở `Đã hủy` và `Đã dừng` với 0 thao tác mới sau lệnh; hiển thị bản ghi đã lưu và bản ghi chưa rõ. |
-| **AC-14 / TC-14** | Chạy lô 3 dòng gồm 1 dòng thành công, 1 dòng lỗi và 1 dòng chưa rõ kết quả. | `SCR-05` hiển thị đúng bước, dữ liệu và trạng thái từng dòng; bộ đếm tiến độ khớp 3 trạng thái quan sát. |
-| **AC-15 / TC-15** | Tạm dừng ở dòng 2, cố ý chuyển sang cửa sổ khác và chọn sai bản ghi trên đích, rồi bấm Tiếp tục. | Sai lệch được phát hiện trước khi phát thao tác; sau khi người dùng chỉnh lại đúng cửa sổ/bản ghi, quy trình chạy tiếp đúng vị trí. |
-| **AC-16 / TC-16** | Ngắt ứng dụng ngay sau khi đích đã nhận bản ghi nhưng trước khi nhật ký xác nhận; thử phục hồi với 3 loại bằng chứng (đã lưu, chưa lưu, chưa rõ) và mở lượt mới sau dừng/hủy. | Nạp lại đúng điểm xác nhận và kiểm lại ngữ cảnh; đã lưu thì đánh dấu xong và đi tiếp; chưa lưu thì dùng lượt thử lại còn lại; chưa rõ thì giữ `Chờ đối chiếu` với 0 lần ghi đè; số bản ghi trùng = 0. |
-| **AC-17 / TC-17** | Xếp công việc A trước B trong hàng đợi, trong đó A gọi 1 quy trình con. | Nhật ký ghi nhận thứ tự thực thi A -> quy trình con -> B đúng tuần tự, không chồng chéo chuột/phím. |
-| **AC-18 / TC-18** | Xuất gói quy trình kèm mô tả phụ thuộc; nhập lần lượt lên máy thiếu phụ thuộc và máy đủ phụ thuộc. | Máy thiếu phụ thuộc bị chặn chạy và hiển thị đúng mục thiếu; máy đủ phụ thuộc vượt qua kiểm tra và chạy bình thường. |
-| **AC-19 / TC-19** | Theo dõi connector mẫu qua 4 tình huống: offline, tắt công tắc giữa yêu cầu, mất Internet và bật lại công tắc. | 0 yêu cầu mới khi offline; hủy kết nối khi tắt giữa chừng và tạm dừng bước phụ thuộc; mất mạng không báo thành công giả; bật lại không tự gửi lại ngoài quy tắc. |
-| **AC-20 / TC-20** | Cấp quyền AI thực thi nhưng từ chối quyền gửi tài liệu, sau đó thử ca chỉ cấp quyền đề xuất kế hoạch. | Bước hợp lệ đi qua bộ thực thi chung; tài liệu bị từ chối không rời khỏi máy; ca chỉ đề xuất hiển thị kế hoạch và không phát thao tác. |
-
----
-
-## Tài liệu tham khảo
-
-1. [Yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md) — nguồn sự thật cho OBJ-01–07, FR-01–20, BR-01–09, Mục I.8 (Offline/Online), NFR-01–11, Mục I.10–I.12 và Mục II (Công nghệ sử dụng).
-2. [Ngữ cảnh dự án](../PROJECT_CONTEXT.md) — trạng thái hiện hành, giới hạn thiết kế và thứ tự phát triển.
-3. [Báo cáo 1 — Giới thiệu phần mềm](../Bao%20cao%201/Report1_Gioi_thieu.md) — tổng quan giải pháp, UC-01–04, TC-01–29 và DEC-01–09.
-4. [Báo cáo 2 — Kế hoạch quản lý dự án](../Bao%20cao%202/Report2_Project_Management_Plan_VIE.md) — WBS, mốc M1–M6, cổng kiểm soát quyết định mở và kế hoạch kiểm thử.
-5. [Phối hợp các vai trò](../MULTI_AGENT.md) và [Vai trò nghiệp vụ](../agents/business.md) — quy chuẩn đặc tả luồng OCR, tiếp quản, đối chiếu bản ghi và tách biệt quyết định/đề xuất/điểm mở.
-6. [Tệp nguồn sơ đồ UML (Draw.io)](diagrams/UML.drawio) — gồm 4 trang **Use Case**, **Activity**, **Sequence** và **Class** cùng các bản xuất `.svg` trong [diagrams/](diagrams/).
+Mỗi ca kiểm tra lưu phiên bản ứng dụng, dữ liệu thử, kết quả mong đợi, kết quả thực tế, bằng chứng và trạng thái. Chỉ công nhận hoàn tất sau khi chạy thử. Tài liệu này chưa xác nhận tương thích OpenRPA, hiệu năng hoặc kết quả nghiệm thu.
