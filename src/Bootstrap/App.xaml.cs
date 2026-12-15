@@ -368,6 +368,17 @@ namespace Automation.Bootstrap
                 return;
             }
 
+            for (int i = 0; i < selected.Steps.Count; i++)
+            {
+                string stepVal = selected.Steps[i] != null ? (selected.Steps[i].ValueTemplate ?? "") : "";
+                if (stepVal.StartsWith("VK_", StringComparison.OrdinalIgnoreCase))
+                {
+                    Get<TextBlock>("RecordStatus").Text =
+                        "Quy trình \"" + selected.Name + "\" được ghi ở phiên bản cũ (chứa mã phím thô VK_...). Hãy bấm 'Xóa quy trình chọn' rồi ghi lại quy trình mới.";
+                    return;
+                }
+            }
+
             string targetName = (selected.Steps[0].Target != null && !String.IsNullOrWhiteSpace(selected.Steps[0].Target.Application))
                 ? selected.Steps[0].Target.Application
                 : (Get<TextBox>("RecordTarget").Text ?? "").Trim();
@@ -535,16 +546,28 @@ namespace Automation.Bootstrap
             catalogItems.Clear();
             try
             {
-                IReadOnlyList<WorkflowMetadata> workflows = workflowCatalog.ListAll();
+                var workflows = new List<WorkflowMetadata>(workflowCatalog.ListAll());
+                workflows.Sort(delegate(WorkflowMetadata a, WorkflowMetadata b)
+                {
+                    return DateTime.Compare(b.UpdatedUtc, a.UpdatedUtc);
+                });
                 var display = new List<string>();
                 for (int i = 0; i < workflows.Count; i++)
                 {
                     WorkflowMetadata wf = workflows[i];
                     catalogItems.Add(wf);
                     int stepCount = wf.Steps != null ? wf.Steps.Count : 0;
-                    display.Add(String.Format("{0} ({1} bước)", wf.Name, stepCount));
+                    string timeLabel = wf.UpdatedUtc != DateTime.MinValue
+                        ? wf.UpdatedUtc.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                        : "";
+                    display.Add(String.IsNullOrEmpty(timeLabel)
+                        ? String.Format("{0} ({1} bước)", wf.Name, stepCount)
+                        : String.Format("{0} ({1} bước · {2})", wf.Name, stepCount, timeLabel));
                 }
-                Get<ListBox>("CatalogList").ItemsSource = display;
+                ListBox list = Get<ListBox>("CatalogList");
+                list.ItemsSource = display;
+                if (display.Count > 0)
+                    list.SelectedIndex = 0;
             }
             catch (Exception)
             {
