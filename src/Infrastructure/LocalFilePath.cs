@@ -46,6 +46,40 @@ namespace Automation.Infrastructure
 
             return fullPath;
         }
+
+        public static string EnsureWithinAllowedDirectory(string filePath, string allowedRootDirectory, bool mayBeMissing = false)
+        {
+            if (String.IsNullOrWhiteSpace(allowedRootDirectory))
+                throw new ArgumentException("Thư mục gốc cho phép không được rỗng.", "allowedRootDirectory");
+            if (String.IsNullOrWhiteSpace(filePath))
+                throw new ArgumentException("Đường dẫn tệp không được rỗng.", "filePath");
+
+            string normalizedRoot = Validate(allowedRootDirectory, false);
+            string rootTrimmed = normalizedRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string rootPrefix = rootTrimmed + Path.DirectorySeparatorChar;
+
+            if (filePath.Length >= 3 &&
+                Char.IsLetter(filePath[0]) && filePath[1] == ':' &&
+                (filePath[2] == '\\' || filePath[2] == '/') &&
+                filePath.IndexOf(':', 2) < 0)
+            {
+                string candidate = Path.GetFullPath(filePath);
+                if (!IsWithinRoot(candidate, rootTrimmed, rootPrefix))
+                    throw new UnauthorizedAccessException("Đường dẫn nằm ngoài thư mục được phép truy cập.");
+            }
+
+            string normalizedFile = Validate(filePath, mayBeMissing);
+            if (!IsWithinRoot(normalizedFile, rootTrimmed, rootPrefix))
+                throw new UnauthorizedAccessException("Đường dẫn nằm ngoài thư mục được phép truy cập.");
+
+            return normalizedFile;
+        }
+
+        private static bool IsWithinRoot(string fullPath, string rootTrimmed, string rootPrefix)
+        {
+            return String.Equals(fullPath, rootTrimmed, StringComparison.OrdinalIgnoreCase) ||
+                   fullPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase);
+        }
     }
 }
 

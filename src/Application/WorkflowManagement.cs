@@ -196,7 +196,9 @@ namespace Automation.Application
     }
 
     /// <summary>
-    /// M02/M03 (FR-17): FIFO queue for workflow runs.
+    /// M02/M03 (FR-17): FIFO queue for workflow runs with sub-workflow context inheritance.
+    /// While a parent workflow is running, its child sub-workflows may execute under the parent's
+    /// context/permissions while unrelated queued workflows wait until the parent completes.
     /// </summary>
     public sealed class WorkflowQueue
     {
@@ -204,6 +206,11 @@ namespace Automation.Application
         private readonly List<QueueItem> items = new List<QueueItem>();
 
         public QueueItem Enqueue(string workflowId, string runId)
+        {
+            return Enqueue(workflowId, runId, false, null);
+        }
+
+        public QueueItem Enqueue(string workflowId, string runId, bool onlineMode, IDictionary<string, string> context)
         {
             if (String.IsNullOrWhiteSpace(workflowId)) throw new ArgumentException("WorkflowId required.", "workflowId");
             if (String.IsNullOrWhiteSpace(runId)) throw new ArgumentException("RunId required.", "runId");
@@ -213,19 +220,74 @@ namespace Automation.Application
                 WorkflowId = workflowId,
                 RunId = runId,
                 State = QueueItemState.Queued,
-                EnqueuedUtc = DateTime.UtcNow
+                EnqueuedUtc = DateTime.UtcNow,
+                InheritedOnlineMode = onlineMode,
+                InheritedContext = CloneContext(context)
             };
             lock (gate) { items.Add(item); }
             return item;
+        }
+
+        public QueueItem EnqueueChild(string parentQueueId, string childWorkflowId, string childRunId)
+        {
+            if (String.IsNullOrWhiteSpace(parentQueueId)) throw new ArgumentException("ParentQueueId required.", "parentQueueId");
+            if (String.IsNullOrWhiteSpace(childWorkflowId)) throw new ArgumentException("ChildWorkflowId required.", "childWorkflowId");
+            if (String.IsNullOrWhiteSpace(childRunId)) throw new ArgumentException("ChildRunId required.", "childRunId");
+
+            lock (gate)
+            {
+                QueueItem parent = FindByQueueId(parentQueueId);
+                if (parent == null)
+                    throw new InvalidOperationException("Parent queue item not found: " + parentQueueId);
+                if (parent.State != QueueItemState.Running)
+                    throw new InvalidOperationException("Child workflow can only be enqueued while parent workflow is running.");
+
+                var child = new QueueItem
+                {
+                    QueueId = Guid.NewGuid().ToString("N"),
+                    WorkflowId = childWorkflowId,
+                    RunId = childRunId,
+                    State = QueueItemState.Queued,
+                    EnqueuedUtc = DateTime.UtcNow,
+                    ParentQueueId = parent.QueueId,
+                    ParentWorkflowId = parent.WorkflowId,
+                    InheritedOnlineMode = parent.InheritedOnlineMode,
+                    InheritedContext = CloneContext(parent.InheritedContext)
+                };
+                items.Add(child);
+                return child;
+            }
         }
 
         public QueueItem DequeueNext()
         {
             lock (gate)
             {
+                var runningIds = new HashSet<string>(StringComparer.Ordinal);
                 for (int i = 0; i < items.Count; i++)
                 {
-                    if (items[i].State == QueueItemState.Queued)
+                    if (items[i].State == QueueItemState.Running)
+                        runningIds.Add(items[i].QueueId);
+                }
+
+                if (runningIds.Count > 0)
+                {
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (items[i].State == QueueItemState.Queued &&
+                            !String.IsNullOrEmpty(items[i].ParentQueueId) &&
+                            runningIds.Contains(items[i].ParentQueueId))
+                        {
+                            items[i].State = QueueItemState.Running;
+                            return items[i];
+                        }
+                    }
+                    return null;
+                }
+
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i].State == QueueItemState.Queued && String.IsNullOrEmpty(items[i].ParentQueueId))
                     {
                         items[i].State = QueueItemState.Running;
                         return items[i];
@@ -254,6 +316,28 @@ namespace Automation.Application
         public IReadOnlyList<QueueItem> Snapshot()
         {
             lock (gate) { return new List<QueueItem>(items); }
+        }
+
+        private QueueItem FindByQueueId(string queueId)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].QueueId == queueId) return items[i];
+            }
+            return null;
+        }
+
+        private static Dictionary<string, string> CloneContext(IDictionary<string, string> source)
+        {
+            var copy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (source != null)
+            {
+                foreach (KeyValuePair<string, string> kv in source)
+                {
+                    copy[kv.Key] = kv.Value;
+                }
+            }
+            return copy;
         }
     }
 

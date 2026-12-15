@@ -6,6 +6,7 @@ namespace Automation.Domain
     public enum AiStrategy { KnowledgeOnly, AiFirst, AiVerify }
     public enum SubmitMode { Suggest, Manual, Auto }
     public enum AnswerResolutionState { Resolved, ConflictHold, MissingSourceHold, BlockedPolicy }
+    public enum PlanStepStatus { Ready, BlockedOffline }
 
     public sealed class AiProviderSpec
     {
@@ -20,6 +21,9 @@ namespace Automation.Domain
         public string Description { get; set; }
         public bool HasExternalEffect { get; set; }
         public bool RequiresUserApproval { get; set; }
+        public bool RequiresOnlineApi { get; set; }
+        public PlanStepStatus Status { get; set; }
+        public string StatusMessage { get; set; }
     }
 
     public sealed class AiPlan

@@ -73,12 +73,38 @@
     <StackPanel DockPanel.Dock="Top">
      <TextBlock Foreground="#006D67" FontWeight="Bold" Text="KHO KIẾN THỨC CỤC BỘ    /    TRA CỨU"/>
      <TextBlock Margin="0,6" FontWeight="SemiBold" FontSize="24" Text="Kho kiến thức ngoại tuyến"/>
-     <TextBlock Text="Tìm kiếm tri thức đã lưu theo câu hỏi, nội dung trả lời hoặc nguồn tham chiếu." TextWrapping="Wrap"/>
-     <TextBlock Text="Từ khóa tìm kiếm (bỏ trống để xem tất cả)" Margin="0,14,0,4"/>
-     <DockPanel Margin="0,0,0,12">
+     <TextBlock Text="Tìm kiếm và lưu trữ tri thức trực tiếp vào cơ sở dữ liệu cục bộ (SQLite v2) theo câu hỏi, nội dung trả lời và nguồn tham chiếu." TextWrapping="Wrap"/>
+     <TextBlock Text="Từ khóa tìm kiếm (bỏ trống để xem tất cả)" Margin="0,12,0,4"/>
+     <DockPanel Margin="0,0,0,10">
       <Button x:Name="KnowledgeSearch" DockPanel.Dock="Right" Content="Tìm kiếm" Background="#006D67" Foreground="White" Margin="8,0,0,0"/>
       <TextBox x:Name="KnowledgeQuery" MaxLength="256"/>
      </DockPanel>
+     <Border Background="#F7FAFC" BorderBrush="#CAD6DF" BorderThickness="1" Padding="10" Margin="0,0,0,10">
+      <StackPanel>
+       <TextBlock FontWeight="SemiBold" Margin="0,0,0,6" Text="Thêm / cập nhật mục kiến thức (SQLite v2)"/>
+       <Grid>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition Width="*"/>
+         <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Margin="0,0,6,6">
+         <TextBlock Text="Khóa câu hỏi" Margin="0,0,0,2"/>
+         <TextBox x:Name="KnowledgeQuestionInput" MaxLength="256"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Margin="6,0,0,6">
+         <TextBlock Text="Nguồn tham chiếu" Margin="0,0,0,2"/>
+         <TextBox x:Name="KnowledgeSourceInput" MaxLength="256"/>
+        </StackPanel>
+       </Grid>
+       <TextBlock Text="Nội dung trả lời" Margin="0,0,0,2"/>
+       <TextBox x:Name="KnowledgeAnswerInput" MaxLength="1024" Margin="0,0,0,6"/>
+       <WrapPanel VerticalAlignment="Center">
+        <CheckBox x:Name="KnowledgeVerifiedCheck" Content="Đã xác minh" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <Button x:Name="KnowledgeSaveButton" Content="Lưu kiến thức" Background="#006D67" Foreground="White"/>
+        <TextBlock x:Name="KnowledgeStatus" VerticalAlignment="Center" TextWrapping="Wrap" Margin="6,0,0,0" Text="Sẵn sàng tra cứu và lưu vào bảng knowledge_entry."/>
+       </WrapPanel>
+      </StackPanel>
+     </Border>
      <TextBlock FontWeight="SemiBold" Margin="0,0,0,6" Text="Kết quả tra cứu"/>
     </StackPanel>
     <ListBox x:Name="KnowledgeResults" BorderBrush="#CAD6DF" Padding="8" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
@@ -93,6 +119,7 @@
     <WrapPanel Margin="0,16,0,12">
      <Button x:Name="BackupButton" Content="Tạo bản sao lưu" Background="#006D67" Foreground="White"/>
      <Button x:Name="VerifyBackupButton" Content="Xác minh sao lưu"/>
+     <Button x:Name="RestoreBackupButton" Content="Khôi phục sao lưu" Foreground="#AB3030"/>
     </WrapPanel>
     <TextBlock x:Name="BackupStatus" TextWrapping="Wrap" Text="Sẵn sàng sao lưu và xác minh toàn vẹn SHA-256."/>
    </StackPanel>

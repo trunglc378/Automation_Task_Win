@@ -43,3 +43,13 @@ Lược đồ mới trong [Báo cáo 4](.docs/Bao%20cao%204/Report4_SDS_VIE.md) 
 - **Tệp mới**: `.docs/Bao cao 6/Report6_Huong_Dan_Su_Dung_SATW_2.0_VIE.md` và `.docs/Bao cao 6/Report6_Huong_Dan_Su_Dung_SATW_2.0_VIE.docx`.
 - **Chuẩn trình bày**: Áp dụng kỹ năng `soan-thao-word-docx` và `dinh-dang-tai-lieu-theo-chu-de` (phông `Segoe UI`, bảng màu đồng bộ `#006D67`/`#17304A`/`#F2F5FA`, bảng lặp dòng tiêu đề `tblHeader` + `cantSplit`, đầu trang & số trang tự động).
 - **Kiểm chứng đầu ra**: Đã kiểm tra cấu trúc XML của `.docx` (7 phần XML hợp lệ, 276 đoạn văn, 7 bảng biểu).
+
+## 15/12/2026 · Hoàn thiện phủ 31/31 ca NotRun, Adapter Infrastructure, nối SQLite v2 WPF & Rà soát độc lập
+- **Điều phối Multi-Agent**: Agent chính + 7 lượt agent phụ (2 Kiểm toán: Test/Report5 & Architecture; 4 Triển khai chia 2 đợt song song: Agent A Domain/App, Agent B Infrastructure, Agent C `V2CoverageChecks`, Agent D WPF/SQLite v2; 1 Rà soát độc lập Read-only).
+- **Thay đổi chính**:
+  - Domain & Application: `DocumentIntake.ValidateDateField`, `TaskSchedulerService.PostponePersonalDueDate` + `FileStabilityTracker`, `TargetGuard.EvaluateCandidates`/`EvaluateAsync`, `WorkflowQueue.EnqueueChild`, `AiPlanService`, `SessionConnector.ExecuteWithSessionCheckAsync`, `SensitiveLogRedactor` & `RetentionCleaner`.
+  - Infrastructure: `TesseractOcrEngine` (CLI thật báo lỗi rõ khi thiếu binary), `OpenXmlDocumentReader` (`.docx`/`.txt`), `WindowsTargetProbe` (DPI/đa màn hình/đa cửa sổ), `LocalFilePath.EnsureWithinAllowedDirectory`, và vá lỗ hổng path traversal `..\` trong `BackupService.VerifyBackup`/`RestoreBackup`.
+  - WPF (`App.xaml.cs`, `WorkflowsView.xaml`): nối trực tiếp `SqliteV2Store` cho Kho kiến thức, kiểm tra phục hồi run dở dang khi mở lại ứng dụng và thêm nút Khôi phục sao lưu có xác nhận tiếng Việt.
+  - Sửa đủ các phát hiện từ Rà soát độc lập (path traversal `BackupService`, regex bí mật ngoặc kép JSON trong `SensitiveLogRedactor`, cảnh báo trung thực khi `sqliteV2Store == null`, `TrimEnd('\\','/')` cho `--tessdata-dir`).
+- **Lệnh kiểm tra**: `.\build.ps1 -Test` → **130/130 PASS** (0 lỗi, 0 cảnh báo).
+- **Báo cáo 5**: **66 Pass / 22 Blocked / 0 NotRun / 0 Failed** trên tổng 88 ca.

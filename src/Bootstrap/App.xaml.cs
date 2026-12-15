@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -21,15 +23,18 @@ namespace Automation.Bootstrap
         readonly Window view;
         readonly string dataDirectory;
         readonly string backupDirectory;
+        readonly string operationalDbPath;
         readonly DesktopLease desktopLease = new DesktopLease();
         readonly WindowsInputAdapter inputAdapter = new WindowsInputAdapter();
         readonly WorkflowCatalog workflowCatalog;
         readonly WorkflowRecorder workflowRecorder = new WorkflowRecorder();
         readonly OnlinePolicy onlinePolicy = new OnlinePolicy();
         readonly ProfileStore profileStore;
-        readonly KnowledgeStore knowledgeStore = new KnowledgeStore();
         readonly BackupService backupService = new BackupService();
 
+        KnowledgeStore knowledgeStore = new KnowledgeStore();
+        RunRepository operationalRunRepository;
+        SqliteV2Store sqliteV2Store;
         UserProfileConfig profileConfig;
         DesktopLeaseToken activeLease;
         string[] files = new string[0];
@@ -37,6 +42,44 @@ namespace Automation.Bootstrap
         ExecutionCoordinator coordinator;
         bool busy;
         long seq = -1;
+
+        const string UpgradeV2Sql =
+            "PRAGMA foreign_keys = ON;\n" +
+            "BEGIN IMMEDIATE;\n" +
+            "CREATE TABLE personal_task (\n" +
+            " id TEXT PRIMARY KEY NOT NULL, workflow_id TEXT REFERENCES workflow(id),\n" +
+            " title TEXT NOT NULL CHECK(length(trim(title))>0), due_at TEXT,\n" +
+            " trigger_kind TEXT NOT NULL CHECK(trigger_kind IN ('MANUAL','TIME','FILE')),\n" +
+            " trigger_value TEXT, needs_ui INTEGER NOT NULL CHECK(needs_ui IN (0,1)),\n" +
+            " CHECK(trigger_kind='MANUAL' OR length(trim(coalesce(trigger_value,'')))>0)\n" +
+            ");\n" +
+            "CREATE INDEX ix_task_due ON personal_task(due_at);\n" +
+            "CREATE TABLE task_run (\n" +
+            " task_id TEXT NOT NULL REFERENCES personal_task(id),\n" +
+            " occurrence TEXT NOT NULL, run_id TEXT NOT NULL UNIQUE REFERENCES run(id),\n" +
+            " PRIMARY KEY(task_id,occurrence)\n" +
+            ");\n" +
+            "CREATE TABLE knowledge_entry (\n" +
+            " question_key TEXT NOT NULL, source_ref TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0),\n" +
+            " answer TEXT NOT NULL, verified INTEGER NOT NULL CHECK(verified IN (0,1)),\n" +
+            " PRIMARY KEY(question_key,source_ref,revision)\n" +
+            ");\n" +
+            "CREATE TABLE report_draft (\n" +
+            " id TEXT PRIMARY KEY NOT NULL, period_key TEXT NOT NULL, unit TEXT NOT NULL,\n" +
+            " template_version TEXT NOT NULL\n" +
+            ");\n" +
+            "CREATE TABLE report_source (\n" +
+            " draft_id TEXT NOT NULL REFERENCES report_draft(id), source_key TEXT NOT NULL,\n" +
+            " record_id TEXT NOT NULL REFERENCES record(id), metric TEXT NOT NULL,\n" +
+            " PRIMARY KEY(draft_id,metric,source_key)\n" +
+            ");\n" +
+            "CREATE INDEX ix_report_record ON report_source(record_id);\n" +
+            "CREATE TABLE review_hold (\n" +
+            " record_id TEXT PRIMARY KEY NOT NULL REFERENCES record(id),\n" +
+            " reason TEXT NOT NULL, created_at TEXT NOT NULL\n" +
+            ");\n" +
+            "PRAGMA user_version = 2;\n" +
+            "COMMIT;\n";
 
         T Get<T>(string name) where T : class { return (T)view.FindName(name); }
         Button Btn(string name) { return Get<Button>(name); }
@@ -56,11 +99,13 @@ namespace Automation.Bootstrap
             string appRoot = Path.Combine(localAppData, "SATW");
             dataDirectory = Path.Combine(appRoot, "data");
             backupDirectory = Path.Combine(appRoot, "backups", "latest");
+            operationalDbPath = Path.Combine(dataDirectory, "satw.db");
             Directory.CreateDirectory(dataDirectory);
 
             profileStore = new ProfileStore(dataDirectory);
             profileConfig = profileStore.Load();
             workflowCatalog = new WorkflowCatalog(Path.Combine(dataDirectory, "workflows"));
+            InitializeOperationalStore();
             LoadPersistedKnowledge();
 
             using (var stream = typeof(Desktop).Assembly.GetManifestResourceStream("WorkflowsView.xaml"))
@@ -71,6 +116,7 @@ namespace Automation.Bootstrap
             BindOnlinePolicyTab();
             BindKnowledgeTab();
             BindBackupTab();
+            CheckUnfinishedRunRecovery();
 
             view.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
@@ -205,36 +251,236 @@ namespace Automation.Bootstrap
             Btn("OnlineToggle").Content = isOnline ? "Tắt Online (Về Ngoại tuyến)" : "Bật chế độ Online";
         }
 
-        void LoadPersistedKnowledge()
+        void InitializeOperationalStore()
         {
-            string knowledgePath = Path.Combine(dataDirectory, "knowledge.txt");
-            if (!File.Exists(knowledgePath)) return;
+            operationalRunRepository = null;
+            sqliteV2Store = null;
             try
             {
-                knowledgeStore.ImportFromFile(knowledgePath);
+                string dir = LocalFilePath.Validate(dataDirectory, false);
+                string dbPath = LocalFilePath.Validate(operationalDbPath, true);
+                string schemaPath = Path.Combine(dir, "schema." + Guid.NewGuid().ToString("N") + ".sql");
+                using (var src = typeof(Desktop).Assembly.GetManifestResourceStream("schema.sql"))
+                using (var dst = new FileStream(schemaPath, FileMode.CreateNew, FileAccess.Write))
+                {
+                    src.CopyTo(dst);
+                }
+                try
+                {
+                    operationalRunRepository = new RunRepository(dbPath, schemaPath);
+                }
+                finally
+                {
+                    if (File.Exists(schemaPath)) File.Delete(schemaPath);
+                }
+
+                string version = SqliteSchemaMigrator.GetUserVersion(dbPath);
+                if (version == "1")
+                {
+                    string upgradePath = Path.Combine(dir, "upgrade-v2." + Guid.NewGuid().ToString("N") + ".sql");
+                    File.WriteAllText(upgradePath, UpgradeV2Sql, new UTF8Encoding(false));
+                    try
+                    {
+                        SqliteSchemaMigrator.UpgradeV1ToV2(dbPath, upgradePath);
+                    }
+                    finally
+                    {
+                        if (File.Exists(upgradePath)) File.Delete(upgradePath);
+                    }
+                }
+
+                sqliteV2Store = new SqliteV2Store(dbPath);
+            }
+            catch (Exception)
+            {
+                sqliteV2Store = null;
+            }
+        }
+
+        void CheckUnfinishedRunRecovery()
+        {
+            if (operationalRunRepository == null || !File.Exists(operationalDbPath)) return;
+            try
+            {
+                string pendingRunId = SqliteReadHelper.FindLatestUnfinishedRunId(operationalDbPath);
+                if (String.IsNullOrWhiteSpace(pendingRunId)) return;
+
+                RunSnapshot snapshot = operationalRunRepository.LoadRecoveryAsync(pendingRunId, CancellationToken.None).GetAwaiter().GetResult();
+                if (snapshot == null) return;
+
+                if (snapshot.State == RunState.Review)
+                {
+                    Status(String.Format(
+                        "Phát hiện phiên chạy chưa hoàn tất cần đối chiếu (Mã phiên: {0} · Đã ghi: {1} · Lỗi: {2} · Chưa rõ: {3}). Hãy đối chiếu trước khi tiếp tục.",
+                        snapshot.RunId, snapshot.Confirmed, snapshot.Failed, snapshot.Unknown));
+                }
+                else if (snapshot.State == RunState.Paused)
+                {
+                    Status(String.Format(
+                        "Phát hiện phiên chạy đang tạm dừng (Mã phiên: {0} · Đã ghi: {1} · Lỗi: {2}). Bạn có thể tiếp tục hoặc đối chiếu lại phiên này.",
+                        snapshot.RunId, snapshot.Confirmed, snapshot.Failed));
+                }
+                else if (snapshot.State == RunState.Running || snapshot.State == RunState.Ready)
+                {
+                    Status(String.Format(
+                        "Phát hiện phiên chạy bị gián đoạn chưa hoàn tất (Mã phiên: {0} · Đã ghi: {1} · Lỗi: {2}). Vui lòng đối chiếu trước khi chạy lại.",
+                        snapshot.RunId, snapshot.Confirmed, snapshot.Failed));
+                }
             }
             catch (Exception)
             {
             }
         }
 
+        void LoadPersistedKnowledge()
+        {
+            knowledgeStore = new KnowledgeStore();
+
+            if (File.Exists(operationalDbPath))
+            {
+                try
+                {
+                    List<KnowledgeEntry> dbEntries = SqliteReadHelper.ListAllKnowledgeEntries(operationalDbPath);
+                    for (int i = 0; i < dbEntries.Count; i++)
+                    {
+                        knowledgeStore.AddOrUpdate(dbEntries[i]);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            string knowledgePath = Path.Combine(dataDirectory, "knowledge.txt");
+            if (!File.Exists(knowledgePath)) return;
+            try
+            {
+                int imported = knowledgeStore.ImportFromFile(knowledgePath);
+                if (imported > 0 && sqliteV2Store != null)
+                {
+                    IReadOnlyList<KnowledgeEntry> all = knowledgeStore.Search("", false);
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        sqliteV2Store.SaveKnowledgeEntry(all[i]);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        void RefreshKnowledgeResults(string query)
+        {
+            if (sqliteV2Store != null)
+            {
+                try
+                {
+                    if (!String.IsNullOrWhiteSpace(query))
+                    {
+                        IReadOnlyList<KnowledgeEntry> exact = sqliteV2Store.GetKnowledgeEntries(query.Trim());
+                        for (int i = 0; i < exact.Count; i++)
+                        {
+                            knowledgeStore.AddOrUpdate(exact[i]);
+                        }
+                    }
+
+                    List<KnowledgeEntry> allDb = SqliteReadHelper.ListAllKnowledgeEntries(operationalDbPath);
+                    for (int i = 0; i < allDb.Count; i++)
+                    {
+                        knowledgeStore.AddOrUpdate(allDb[i]);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            IReadOnlyList<KnowledgeEntry> results = knowledgeStore.Search(query, false);
+            var lines = new List<string>();
+            for (int i = 0; i < results.Count; i++)
+            {
+                KnowledgeEntry entry = results[i];
+                string badge = entry.Verified ? "Đã xác minh" : "Chưa xác minh";
+                lines.Add(String.Format("[{0}] {1} (v{2} · {3}): {4}", badge, entry.QuestionKey, entry.Revision, entry.SourceRef, entry.Answer));
+            }
+            if (lines.Count == 0)
+                lines.Add("Không tìm thấy mục kiến thức phù hợp.");
+            Get<ListBox>("KnowledgeResults").ItemsSource = lines;
+        }
+
         void BindKnowledgeTab()
         {
             Btn("KnowledgeSearch").Click += delegate
             {
-                string query = Get<TextBox>("KnowledgeQuery").Text;
-                IReadOnlyList<KnowledgeEntry> results = knowledgeStore.Search(query, false);
-                var lines = new List<string>();
-                for (int i = 0; i < results.Count; i++)
-                {
-                    KnowledgeEntry entry = results[i];
-                    string badge = entry.Verified ? "Đã xác minh" : "Chưa xác minh";
-                    lines.Add(String.Format("[{0}] {1} (v{2} · {3}): {4}", badge, entry.QuestionKey, entry.Revision, entry.SourceRef, entry.Answer));
-                }
-                if (lines.Count == 0)
-                    lines.Add("Không tìm thấy mục kiến thức phù hợp.");
-                Get<ListBox>("KnowledgeResults").ItemsSource = lines;
+                RefreshKnowledgeResults(Get<TextBox>("KnowledgeQuery").Text);
             };
+
+            Button saveBtn = Btn("KnowledgeSaveButton");
+            if (saveBtn != null)
+            {
+                saveBtn.Click += delegate
+                {
+                    try
+                    {
+                        string questionKey = (Get<TextBox>("KnowledgeQuestionInput").Text ?? "").Trim();
+                        string sourceRef = (Get<TextBox>("KnowledgeSourceInput").Text ?? "").Trim();
+                        string answer = (Get<TextBox>("KnowledgeAnswerInput").Text ?? "").Trim();
+                        bool verified = Get<CheckBox>("KnowledgeVerifiedCheck").IsChecked == true;
+
+                        if (String.IsNullOrWhiteSpace(questionKey) || String.IsNullOrWhiteSpace(sourceRef) || String.IsNullOrWhiteSpace(answer))
+                        {
+                            Get<TextBlock>("KnowledgeStatus").Text = "Vui lòng nhập đầy đủ Khóa câu hỏi, Nguồn tham chiếu và Nội dung trả lời.";
+                            return;
+                        }
+
+                        int nextRevision = 1;
+                        if (sqliteV2Store != null)
+                        {
+                            IReadOnlyList<KnowledgeEntry> existing = sqliteV2Store.GetKnowledgeEntries(questionKey);
+                            for (int i = 0; i < existing.Count; i++)
+                            {
+                                if (String.Equals(existing[i].SourceRef, sourceRef, StringComparison.OrdinalIgnoreCase) &&
+                                    existing[i].Revision >= nextRevision)
+                                {
+                                    nextRevision = existing[i].Revision + 1;
+                                }
+                            }
+                        }
+
+                        var entry = new KnowledgeEntry
+                        {
+                            QuestionKey = questionKey,
+                            SourceRef = sourceRef,
+                            Revision = nextRevision,
+                            Answer = answer,
+                            Verified = verified
+                        };
+
+                        knowledgeStore.AddOrUpdate(entry);
+                        if (sqliteV2Store != null)
+                        {
+                            sqliteV2Store.SaveKnowledgeEntry(entry);
+                            Get<TextBlock>("KnowledgeStatus").Text = String.Format(
+                                "Đã lưu mục kiến thức \"{0}\" (v{1}) vào bảng knowledge_entry (SQLite v2).",
+                                entry.QuestionKey, entry.Revision);
+                        }
+                        else
+                        {
+                            Get<TextBlock>("KnowledgeStatus").Text = String.Format(
+                                "Cảnh báo: SQLite v2 chưa sẵn sàng, chỉ lưu tạm \"{0}\" (v{1}) trong bộ nhớ phiên hiện tại.",
+                                entry.QuestionKey, entry.Revision);
+                        }
+                        RefreshKnowledgeResults(Get<TextBox>("KnowledgeQuery").Text);
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("KnowledgeStatus").Text = "Lưu mục kiến thức thất bại (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
+
+            RefreshKnowledgeResults("");
         }
 
         void BindBackupTab()
@@ -267,6 +513,66 @@ namespace Automation.Bootstrap
                     Get<TextBlock>("BackupStatus").Text = "Xác minh sao lưu lỗi (" + e.GetType().Name + "): " + e.Message;
                 }
             };
+
+            Button restoreBtn = Btn("RestoreBackupButton");
+            if (restoreBtn != null)
+            {
+                restoreBtn.Click += delegate
+                {
+                    if (busy)
+                    {
+                        Get<TextBlock>("BackupStatus").Text = "Hãy dừng lượt chạy hiện tại trước khi khôi phục sao lưu.";
+                        return;
+                    }
+
+                    var dialog = new OpenFileDialog
+                    {
+                        Title = "Chọn tệp bảng kiểm bản sao lưu (backup.manifest hoặc manifest.sha256)",
+                        Filter = "Bảng kiểm sao lưu (backup.manifest;*.sha256)|backup.manifest;*.sha256;*.manifest|Tất cả tệp (*.*)|*.*",
+                        CheckFileExists = true
+                    };
+                    if (Directory.Exists(backupDirectory))
+                        dialog.InitialDirectory = backupDirectory;
+                    if (dialog.ShowDialog(view) != true) return;
+
+                    try
+                    {
+                        string selectedBackupDir = LocalFilePath.Validate(Path.GetDirectoryName(dialog.FileName), false);
+                        MessageBoxResult confirm = MessageBox.Show(
+                            view,
+                            "Khôi phục bản sao lưu từ:\n" + selectedBackupDir +
+                            "\n\nThao tác này sẽ ghi đè dữ liệu hiện tại trong thư mục:\n" + dataDirectory +
+                            "\n\nBạn có chắc chắn muốn tiếp tục không?",
+                            "Xác nhận khôi phục sao lưu",
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Warning);
+
+                        if (confirm != MessageBoxResult.Yes)
+                        {
+                            Get<TextBlock>("BackupStatus").Text = "Đã hủy khôi phục sao lưu. Dữ liệu hiện tại được giữ nguyên.";
+                            return;
+                        }
+
+                        backupService.RestoreBackup(selectedBackupDir, dataDirectory);
+                        profileConfig = profileStore.Load();
+                        InitializeOperationalStore();
+                        LoadPersistedKnowledge();
+                        RefreshCatalogList();
+                        UpdateOnlinePolicyDisplay();
+                        RefreshKnowledgeResults(Get<TextBox>("KnowledgeQuery").Text);
+                        CheckUnfinishedRunRecovery();
+                        Get<TextBlock>("BackupStatus").Text = "Đã khôi phục sao lưu thành công (đã xác minh SHA-256) từ: " + selectedBackupDir;
+                    }
+                    catch (InvalidDataException e)
+                    {
+                        Get<TextBlock>("BackupStatus").Text = "Khôi phục thất bại: bản sao lưu không hợp lệ hoặc sai mã băm SHA-256 (" + e.Message + ").";
+                    }
+                    catch (Exception e)
+                    {
+                        Get<TextBlock>("BackupStatus").Text = "Khôi phục sao lưu thất bại (" + e.GetType().Name + "): " + e.Message;
+                    }
+                };
+            }
         }
 
         bool TryAcquireLease(string holderId)
@@ -416,6 +722,130 @@ namespace Automation.Bootstrap
             string[] states = { "Sẵn sàng", "Đang chạy", "Tạm dừng", "Cần đối chiếu", "Hoàn tất", "Lỗi", "Đã hủy", "Đã dừng" };
             Get<TextBlock>("Summary").Text = String.Format("{0}   •   Đã ghi {1}/{2}   •   Lỗi {3}   •   Chưa rõ {4}", states[(int)s.State], s.Confirmed, files.Length, s.Failed, s.Unknown);
             Status((s.Unknown > 0 ? "Đối chiếu trước khi chạy lại. " : "") + "Thư mục kết quả: " + output);
+        }
+
+        static class SqliteReadHelper
+        {
+            const int SQLITE_OK = 0;
+            const int SQLITE_ROW = 100;
+            const int SQLITE_OPEN_READONLY = 0x00000001;
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_open_v2", CallingConvention = CallingConvention.Cdecl)]
+            static extern int Open(byte[] filename, out IntPtr db, int flags, IntPtr vfs);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_close", CallingConvention = CallingConvention.Cdecl)]
+            static extern int Close(IntPtr db);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_prepare_v2", CallingConvention = CallingConvention.Cdecl)]
+            static extern int Prepare(IntPtr db, byte[] sql, int length, out IntPtr stmt, IntPtr tail);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_step", CallingConvention = CallingConvention.Cdecl)]
+            static extern int Step(IntPtr stmt);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_finalize", CallingConvention = CallingConvention.Cdecl)]
+            static extern int Finalize(IntPtr stmt);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_column_text", CallingConvention = CallingConvention.Cdecl)]
+            static extern IntPtr ColumnText(IntPtr stmt, int index);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_column_bytes", CallingConvention = CallingConvention.Cdecl)]
+            static extern int ColumnBytes(IntPtr stmt, int index);
+
+            [DllImport("winsqlite3.dll", EntryPoint = "sqlite3_column_int", CallingConvention = CallingConvention.Cdecl)]
+            static extern int ColumnInt(IntPtr stmt, int index);
+
+            public static List<KnowledgeEntry> ListAllKnowledgeEntries(string dbPath)
+            {
+                var items = new List<KnowledgeEntry>();
+                if (String.IsNullOrWhiteSpace(dbPath) || !File.Exists(dbPath)) return items;
+
+                IntPtr db;
+                if (Open(Utf8Z(dbPath), out db, SQLITE_OPEN_READONLY, IntPtr.Zero) != SQLITE_OK)
+                    return items;
+
+                try
+                {
+                    IntPtr stmt;
+                    const string sql = "SELECT question_key, source_ref, revision, answer, verified FROM knowledge_entry ORDER BY question_key ASC, revision ASC, source_ref ASC";
+                    if (Prepare(db, Utf8Z(sql), -1, out stmt, IntPtr.Zero) != SQLITE_OK)
+                        return items;
+
+                    try
+                    {
+                        while (Step(stmt) == SQLITE_ROW)
+                        {
+                            items.Add(new KnowledgeEntry
+                            {
+                                QuestionKey = ReadText(stmt, 0) ?? "",
+                                SourceRef = ReadText(stmt, 1) ?? "",
+                                Revision = ColumnInt(stmt, 2),
+                                Answer = ReadText(stmt, 3) ?? "",
+                                Verified = ColumnInt(stmt, 4) != 0
+                            });
+                        }
+                    }
+                    finally
+                    {
+                        Finalize(stmt);
+                    }
+                }
+                finally
+                {
+                    Close(db);
+                }
+
+                return items;
+            }
+
+            public static string FindLatestUnfinishedRunId(string dbPath)
+            {
+                if (String.IsNullOrWhiteSpace(dbPath) || !File.Exists(dbPath)) return null;
+
+                IntPtr db;
+                if (Open(Utf8Z(dbPath), out db, SQLITE_OPEN_READONLY, IntPtr.Zero) != SQLITE_OK)
+                    return null;
+
+                try
+                {
+                    IntPtr stmt;
+                    const string sql = "SELECT id FROM run WHERE state IN ('PAUSED','REVIEW','RUNNING','READY') ORDER BY started_at DESC LIMIT 1";
+                    if (Prepare(db, Utf8Z(sql), -1, out stmt, IntPtr.Zero) != SQLITE_OK)
+                        return null;
+
+                    try
+                    {
+                        if (Step(stmt) == SQLITE_ROW)
+                            return ReadText(stmt, 0);
+                        return null;
+                    }
+                    finally
+                    {
+                        Finalize(stmt);
+                    }
+                }
+                finally
+                {
+                    Close(db);
+                }
+            }
+
+            static string ReadText(IntPtr stmt, int index)
+            {
+                IntPtr ptr = ColumnText(stmt, index);
+                if (ptr == IntPtr.Zero) return null;
+                int bytes = ColumnBytes(stmt, index);
+                byte[] buf = new byte[bytes];
+                if (bytes > 0) Marshal.Copy(ptr, buf, 0, bytes);
+                return Encoding.UTF8.GetString(buf);
+            }
+
+            static byte[] Utf8Z(string text)
+            {
+                byte[] raw = Encoding.UTF8.GetBytes(text ?? "");
+                byte[] z = new byte[raw.Length + 1];
+                Buffer.BlockCopy(raw, 0, z, 0, raw.Length);
+                return z;
+            }
         }
     }
 }

@@ -51,7 +51,15 @@ namespace Automation.Infrastructure
                 if (sep <= 0) return false;
                 string rel = lines[i].Substring(0, sep);
                 string expectedHash = lines[i].Substring(sep + 1).Trim();
-                string filePath = Path.Combine(dst, rel);
+                string filePath;
+                try
+                {
+                    filePath = LocalFilePath.EnsureWithinAllowedDirectory(Path.Combine(dst, rel), dst, false);
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
                 if (!File.Exists(filePath)) return false;
                 if (!String.Equals(ComputeFileSha256(filePath), expectedHash, StringComparison.OrdinalIgnoreCase))
                     return false;
@@ -77,8 +85,8 @@ namespace Automation.Infrastructure
                 if (String.IsNullOrWhiteSpace(lines[i])) continue;
                 int sep = lines[i].LastIndexOf('|');
                 string rel = lines[i].Substring(0, sep);
-                string from = Path.Combine(src, rel);
-                string to = Path.Combine(dst, rel);
+                string from = LocalFilePath.EnsureWithinAllowedDirectory(Path.Combine(src, rel), src, false);
+                string to = LocalFilePath.EnsureWithinAllowedDirectory(Path.Combine(dst, rel), dst, true);
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
                 File.Copy(from, to, true);
             }

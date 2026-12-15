@@ -8,11 +8,72 @@ using Automation.Domain;
 
 namespace Automation.Application
 {
+    public sealed class DateFieldValidationResult
+    {
+        public string FieldName { get; set; }
+        public string RawValue { get; set; }
+        public string SourceRef { get; set; }
+        public bool Verified { get; set; }
+        public bool NeedsReview { get; set; }
+        public FieldState State { get; set; }
+        public DateTime? ParsedDate { get; set; }
+        public string Reason { get; set; }
+    }
+
     /// <summary>
     /// M05/M06 (FR-10..FR-12, FR-22): Extracts fields from text via Regex patterns while preserving source.
     /// </summary>
     public sealed class DocumentIntake
     {
+        public DateFieldValidationResult ValidateDateField(string fieldName, string rawValue, string sourceRef = null)
+        {
+            string trimmed = rawValue != null ? rawValue.Trim() : "";
+            string safeName = fieldName ?? "";
+
+            if (String.IsNullOrWhiteSpace(trimmed))
+            {
+                return new DateFieldValidationResult
+                {
+                    FieldName = safeName,
+                    RawValue = rawValue,
+                    SourceRef = sourceRef,
+                    Verified = false,
+                    NeedsReview = true,
+                    State = FieldState.Review,
+                    ParsedDate = null,
+                    Reason = "Trường ngày '" + safeName + "' bị trống, cần người dùng rà soát."
+                };
+            }
+
+            DateTime parsed;
+            if (DateTime.TryParseExact(trimmed, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out parsed))
+            {
+                return new DateFieldValidationResult
+                {
+                    FieldName = safeName,
+                    RawValue = trimmed,
+                    SourceRef = sourceRef,
+                    Verified = true,
+                    NeedsReview = false,
+                    State = FieldState.Valid,
+                    ParsedDate = parsed,
+                    Reason = "Hợp lệ."
+                };
+            }
+
+            return new DateFieldValidationResult
+            {
+                FieldName = safeName,
+                RawValue = trimmed,
+                SourceRef = sourceRef,
+                Verified = false,
+                NeedsReview = true,
+                State = FieldState.Review,
+                ParsedDate = null,
+                Reason = "Ngày '" + trimmed + "' ở trường '" + safeName + "' không tồn tại hoặc không đúng định dạng dd/MM/yyyy, chuyển trạng thái chờ soát."
+            };
+        }
+
         public IReadOnlyDictionary<string, string> ExtractFields(string sourceText, IReadOnlyDictionary<string, string> regexPatterns)
         {
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

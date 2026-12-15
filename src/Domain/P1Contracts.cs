@@ -42,6 +42,10 @@ namespace Automation.Domain
         public QueueItemState State { get; set; }
         public DateTime EnqueuedUtc { get; set; }
         public string Message { get; set; }
+        public string ParentQueueId { get; set; }
+        public string ParentWorkflowId { get; set; }
+        public bool InheritedOnlineMode { get; set; }
+        public Dictionary<string, string> InheritedContext { get; set; }
     }
 
     public sealed class PackageManifest

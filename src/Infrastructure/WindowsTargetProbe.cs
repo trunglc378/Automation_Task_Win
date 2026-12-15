@@ -10,10 +10,23 @@ using Automation.Domain;
 namespace Automation.Infrastructure
 {
     /// <summary>
+    /// M04: Metadata for a matched top-level window (handle, process ID, title).
+    /// </summary>
+    public sealed class MatchedWindowInfo
+    {
+        public IntPtr Handle { get; set; }
+        public int ProcessId { get; set; }
+        public string Title { get; set; }
+    }
+
+    /// <summary>
     /// M04 (FR-06, FR-07, FR-15): Real Windows Win32 target window probe.
     /// </summary>
     public sealed class WindowsTargetProbe : ITargetProbe
     {
+        public const int DefaultDpi = 96;
+        private const int SM_CMONITORS = 80;
+
         private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
         [DllImport("user32.dll")]
@@ -36,6 +49,69 @@ namespace Automation.Infrastructure
 
         [DllImport("user32.dll")]
         private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int nIndex);
+
+        public int GetWindowDpi(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero) return DefaultDpi;
+            try
+            {
+                uint dpi = GetDpiForWindow(hWnd);
+                return dpi > 0 ? (int)dpi : DefaultDpi;
+            }
+            catch (EntryPointNotFoundException)
+            {
+                return DefaultDpi;
+            }
+            catch (DllNotFoundException)
+            {
+                return DefaultDpi;
+            }
+        }
+
+        public double GetWindowScaleFactor(IntPtr hWnd)
+        {
+            return GetWindowDpi(hWnd) / (double)DefaultDpi;
+        }
+
+        public int GetMonitorCount()
+        {
+            int count = GetSystemMetrics(SM_CMONITORS);
+            return count > 0 ? count : 1;
+        }
+
+        public IReadOnlyList<MatchedWindowInfo> FindMatchingWindows(string titleContains)
+        {
+            var matches = new List<MatchedWindowInfo>();
+            string needle = titleContains ?? "";
+            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+            {
+                if (!IsWindowVisible(hWnd)) return true;
+                int len = GetWindowTextLength(hWnd);
+                if (len <= 0) return true;
+                var sb = new StringBuilder(len + 1);
+                GetWindowText(hWnd, sb, sb.Capacity);
+                string title = sb.ToString();
+                if (String.IsNullOrEmpty(needle) || title.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(hWnd, out pid);
+                    matches.Add(new MatchedWindowInfo
+                    {
+                        Handle = hWnd,
+                        ProcessId = (int)pid,
+                        Title = title
+                    });
+                }
+                return true;
+            }, IntPtr.Zero);
+            return matches.AsReadOnly();
+        }
 
         public Task<IReadOnlyList<WindowRef>> FindAsync(TargetSpec spec, CancellationToken ct)
         {

@@ -7,11 +7,40 @@ using Automation.Domain;
 
 namespace Automation.Application
 {
+    public enum ConnectorSessionState
+    {
+        Active,
+        SessionExpired,
+        WaitingForUserLogin
+    }
+
+    public sealed class SessionExpiredException : Exception
+    {
+        public int? StatusCode { get; private set; }
+
+        public SessionExpiredException(string message, int? statusCode = null)
+            : base(message)
+        {
+            StatusCode = statusCode;
+        }
+    }
+
+    public sealed class ConnectorCallResult<T>
+    {
+        public bool Succeeded { get; set; }
+        public int? StatusCode { get; set; }
+        public bool SessionExpired { get; set; }
+        public ConnectorSessionState SessionState { get; set; }
+        public T Value { get; set; }
+        public string Message { get; set; }
+    }
+
     public sealed class UserSessionHandle
     {
         public string Endpoint { get; set; }
         public string SessionToken { get; set; }
         public DateTime AttachedUtc { get; set; }
+        public ConnectorSessionState State { get; set; }
     }
 
     /// <summary>
@@ -48,6 +77,8 @@ namespace Automation.Application
         private readonly object gate = new object();
         private readonly Dictionary<string, UserSessionHandle> sessions =
             new Dictionary<string, UserSessionHandle>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, ConnectorSessionState> sessionStates =
+            new Dictionary<string, ConnectorSessionState>(StringComparer.OrdinalIgnoreCase);
 
         public SessionConnector(IOnlinePolicy onlinePolicy, IEnumerable<string> allowedDomains)
         {
@@ -94,11 +125,13 @@ namespace Automation.Application
             {
                 Endpoint = endpoint.Trim(),
                 SessionToken = sessionHandle.Trim(),
-                AttachedUtc = DateTime.UtcNow
+                AttachedUtc = DateTime.UtcNow,
+                State = ConnectorSessionState.Active
             };
             lock (gate)
             {
                 sessions[host] = handle;
+                sessionStates[host] = ConnectorSessionState.Active;
             }
             return handle;
         }
@@ -114,6 +147,30 @@ namespace Automation.Application
             }
         }
 
+        public ConnectorSessionState GetSessionState(string endpoint)
+        {
+            string host = ExtractHost(endpoint);
+            if (String.IsNullOrEmpty(host)) return ConnectorSessionState.WaitingForUserLogin;
+            lock (gate)
+            {
+                ConnectorSessionState state;
+                if (sessionStates.TryGetValue(host, out state))
+                    return state;
+                return sessions.ContainsKey(host) ? ConnectorSessionState.Active : ConnectorSessionState.WaitingForUserLogin;
+            }
+        }
+
+        public void MarkSessionExpired(string endpoint, string reason = null)
+        {
+            string host = ExtractHost(endpoint);
+            if (String.IsNullOrEmpty(host)) return;
+            lock (gate)
+            {
+                sessions.Remove(host);
+                sessionStates[host] = ConnectorSessionState.WaitingForUserLogin;
+            }
+        }
+
         public void DetachSession(string endpoint)
         {
             string host = ExtractHost(endpoint);
@@ -121,6 +178,82 @@ namespace Automation.Application
             lock (gate)
             {
                 sessions.Remove(host);
+                sessionStates[host] = ConnectorSessionState.WaitingForUserLogin;
+            }
+        }
+
+        public async Task<ConnectorCallResult<T>> ExecuteWithSessionCheckAsync<T>(
+            string endpoint,
+            MachineScope scope,
+            DataClass[] dataClasses,
+            Func<UserSessionHandle, CancellationToken, Task<ConnectorCallResult<T>>> action,
+            CancellationToken ct)
+        {
+            if (action == null) throw new ArgumentNullException("action");
+            if (!IsAllowedEndpoint(endpoint))
+                throw new InvalidOperationException("Endpoint is not in connector allow-list.");
+
+            UserSessionHandle session = GetSession(endpoint);
+            if (session == null)
+            {
+                return new ConnectorCallResult<T>
+                {
+                    Succeeded = false,
+                    SessionExpired = true,
+                    SessionState = ConnectorSessionState.WaitingForUserLogin,
+                    Message = "Phiên đăng nhập đã hết hạn hoặc chưa gắn phiên; tác vụ tạm dừng chờ người dùng tự đăng nhập lại (không lưu mật khẩu)."
+                };
+            }
+
+            PolicyGrant grant = onlinePolicy.Evaluate(Operation.Connector, dataClasses, scope);
+            if (!grant.Allowed)
+                throw new InvalidOperationException("OnlinePolicy denied connector request.");
+
+            try
+            {
+                ConnectorCallResult<T> result = await onlinePolicy.DispatchAsync(grant, delegate(CancellationToken token)
+                {
+                    return action(session, token);
+                }, ct).ConfigureAwait(false);
+
+                if (result == null)
+                {
+                    return new ConnectorCallResult<T>
+                    {
+                        Succeeded = false,
+                        SessionState = ConnectorSessionState.Active,
+                        Message = "Không nhận được phản hồi từ bộ kết nối."
+                    };
+                }
+
+                if (result.SessionExpired || result.StatusCode == 401 || result.StatusCode == 403)
+                {
+                    MarkSessionExpired(endpoint, result.Message);
+                    string codeLabel = result.StatusCode.HasValue ? result.StatusCode.Value.ToString() : "SessionExpired";
+                    return new ConnectorCallResult<T>
+                    {
+                        Succeeded = false,
+                        StatusCode = result.StatusCode,
+                        SessionExpired = true,
+                        SessionState = ConnectorSessionState.WaitingForUserLogin,
+                        Message = "Phiên đăng nhập đã hết hạn (" + codeLabel + "); tác vụ tạm dừng ở trạng thái chờ người dùng tự đăng nhập lại."
+                    };
+                }
+
+                result.SessionState = ConnectorSessionState.Active;
+                return result;
+            }
+            catch (SessionExpiredException ex)
+            {
+                MarkSessionExpired(endpoint, ex.Message);
+                return new ConnectorCallResult<T>
+                {
+                    Succeeded = false,
+                    StatusCode = ex.StatusCode,
+                    SessionExpired = true,
+                    SessionState = ConnectorSessionState.WaitingForUserLogin,
+                    Message = "Phiên đăng nhập đã hết hạn; tác vụ tạm dừng ở trạng thái chờ người dùng tự đăng nhập lại."
+                };
             }
         }
 
