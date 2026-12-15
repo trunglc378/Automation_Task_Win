@@ -43,6 +43,7 @@
      <TextBox x:Name="RecordTarget" MaxLength="256"/>
      <WrapPanel Margin="0,12,0,10">
       <Button x:Name="RecordToggle" Content="Bắt đầu ghi" Background="#006D67" Foreground="White"/>
+      <Button x:Name="ReplayWorkflowButton" Content="Chạy lại quy trình chọn" Background="#17304A" Foreground="White"/>
       <Button x:Name="DeleteWorkflowButton" Content="Xóa quy trình chọn" Foreground="#AB3030"/>
      </WrapPanel>
      <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" Margin="0,0,0,12" Text="Chưa ghi. Nhập tên cửa sổ đích để bắt đầu ghi hoặc chọn quy trình từ danh mục."/>

@@ -158,6 +158,7 @@ namespace Automation.Infrastructure
         private const uint INPUT_KEYBOARD = 1;
         private const uint KEYEVENTF_KEYUP = 0x0002;
         private const uint KEYEVENTF_UNICODE = 0x0004;
+        private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
         private const uint MOUSEEVENTF_LEFTUP = 0x0004;
         private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
         private static readonly byte[] ModifierVirtualKeys = new byte[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }; // Shift, Ctrl, Alt, LWin, RWin
@@ -207,6 +208,9 @@ namespace Automation.Infrastructure
         }
 
         [DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int X, int Y);
+
+        [DllImport("user32.dll")]
         private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
         [DllImport("user32.dll")]
@@ -230,6 +234,20 @@ namespace Automation.Infrastructure
         {
             if (hWnd == IntPtr.Zero) return false;
             return NativeSetForegroundWindow(hWnd);
+        }
+
+        public bool ClickAt(int x, int y)
+        {
+            if (!SetCursorPos(x, y)) return false;
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            return true;
+        }
+
+        public void SendSpecialKey(byte vk)
+        {
+            keybd_event(vk, 0, 0, UIntPtr.Zero);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
         }
 
         public uint SendUnicodeText(string text)

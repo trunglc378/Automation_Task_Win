@@ -231,6 +231,15 @@ namespace Automation.Bootstrap
                 }
             };
 
+            Button replayBtn = Btn("ReplayWorkflowButton");
+            if (replayBtn != null)
+            {
+                replayBtn.Click += async delegate
+                {
+                    await ReplaySelectedWorkflowAsync();
+                };
+            }
+
             Button deleteBtn = Btn("DeleteWorkflowButton");
             if (deleteBtn != null)
             {
@@ -339,6 +348,162 @@ namespace Automation.Bootstrap
                 if (!actions[i].IsSensitive) count++;
             }
             return count;
+        }
+
+        async Task ReplaySelectedWorkflowAsync()
+        {
+            ListBox list = Get<ListBox>("CatalogList");
+            int idx = list != null ? list.SelectedIndex : -1;
+            if (idx < 0 || idx >= catalogItems.Count)
+            {
+                Get<TextBlock>("RecordStatus").Text = "Vui lòng chọn một quy trình trong danh mục để chạy lại.";
+                return;
+            }
+
+            WorkflowMetadata selected = catalogItems[idx];
+            if (selected.Steps == null || selected.Steps.Count == 0)
+            {
+                Get<TextBlock>("RecordStatus").Text = "Quy trình \"" + selected.Name + "\" có 0 bước nên không có thao tác để phát lại.";
+                return;
+            }
+
+            string targetName = (selected.Steps[0].Target != null && !String.IsNullOrWhiteSpace(selected.Steps[0].Target.Application))
+                ? selected.Steps[0].Target.Application
+                : (Get<TextBox>("RecordTarget").Text ?? "").Trim();
+
+            if (String.IsNullOrWhiteSpace(targetName))
+            {
+                Get<TextBlock>("RecordStatus").Text = "Không xác định được tên cửa sổ đích để phát lại quy trình.";
+                return;
+            }
+
+            var probe = new WindowsTargetProbe();
+            IReadOnlyList<MatchedWindowInfo> matches = probe.FindMatchingWindows(targetName);
+            if (matches.Count == 0)
+            {
+                Get<TextBlock>("RecordStatus").Text = "Không tìm thấy cửa sổ đang mở khớp với \"" + targetName + "\". Hãy mở ứng dụng đích trước khi chạy lại.";
+                return;
+            }
+            if (matches.Count > 1)
+            {
+                Get<TextBlock>("RecordStatus").Text = "Phát hiện " + matches.Count + " cửa sổ trùng tiêu đề \"" + targetName + "\" (AmbiguousTarget). Dừng an toàn để tránh phát nhầm.";
+                return;
+            }
+
+            if (!TryAcquireLease("replay:" + selected.Id))
+            {
+                Get<TextBlock>("RecordStatus").Text = "Không thể phát lại vì tác vụ khác đang giữ quyền điều khiển máy tính.";
+                return;
+            }
+
+            Button replayBtn = Btn("ReplayWorkflowButton");
+            if (replayBtn != null) replayBtn.IsEnabled = false;
+            try
+            {
+                MatchedWindowInfo targetWindow = matches[0];
+                Get<TextBlock>("RecordStatus").Text = String.Format(
+                    "Đang phát lại \"{0}\" ({1} bước) vào cửa sổ \"{2}\"...",
+                    selected.Name, selected.Steps.Count, targetWindow.Title);
+
+                inputAdapter.SetForegroundWindow(targetWindow.Handle);
+                await Task.Delay(250);
+
+                var targetRef = new WindowRef { Handle = targetWindow.Handle, ProcessId = targetWindow.ProcessId };
+                int executed = 0;
+                for (int i = 0; i < selected.Steps.Count; i++)
+                {
+                    Step step = selected.Steps[i];
+                    if (step == null || step.Enabled == false) continue;
+
+                    bool stillFocused = await probe.IsCurrentAsync(targetRef, selected.Id, step.Key, CancellationToken.None);
+                    if (!stillFocused)
+                    {
+                        inputAdapter.ReleaseAllHeldInputs();
+                        Get<TextBlock>("RecordStatus").Text = String.Format(
+                            "Đã dừng phát lại ở bước {0}/{1} vì cửa sổ đích \"{2}\" mất tiêu điểm (focus).",
+                            i + 1, selected.Steps.Count, targetWindow.Title);
+                        return;
+                    }
+
+                    string selector = step.Target != null ? (step.Target.Selector ?? "") : "";
+                    string val = step.ValueTemplate ?? "";
+
+                    int clickX, clickY;
+                    if (TryParsePointSelector(selector, out clickX, out clickY))
+                    {
+                        inputAdapter.ClickAt(clickX, clickY);
+                    }
+                    else if (!String.IsNullOrEmpty(val))
+                    {
+                        ReplayKeyOrText(val);
+                    }
+
+                    executed++;
+                    await Task.Delay(90);
+                }
+
+                Get<TextBlock>("RecordStatus").Text = String.Format(
+                    "Đã phát lại xong quy trình \"{0}\" ({1}/{2} bước) trên cửa sổ \"{3}\".",
+                    selected.Name, executed, selected.Steps.Count, targetWindow.Title);
+            }
+            catch (Exception e)
+            {
+                inputAdapter.ReleaseAllHeldInputs();
+                Get<TextBlock>("RecordStatus").Text = "Phát lại quy trình thất bại (" + e.GetType().Name + "): " + e.Message;
+            }
+            finally
+            {
+                ReleaseActiveLease();
+                if (replayBtn != null) replayBtn.IsEnabled = true;
+            }
+        }
+
+        void ReplayKeyOrText(string val)
+        {
+            if (String.Equals(val, "Enter", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(val, "Return", StringComparison.OrdinalIgnoreCase))
+            {
+                inputAdapter.SendSpecialKey(0x0D);
+            }
+            else if (String.Equals(val, "Tab", StringComparison.OrdinalIgnoreCase))
+            {
+                inputAdapter.SendSpecialKey(0x09);
+            }
+            else if (String.Equals(val, "Back", StringComparison.OrdinalIgnoreCase) ||
+                     String.Equals(val, "Backspace", StringComparison.OrdinalIgnoreCase))
+            {
+                inputAdapter.SendSpecialKey(0x08);
+            }
+            else if (String.Equals(val, "Space", StringComparison.OrdinalIgnoreCase))
+            {
+                inputAdapter.SendSpecialKey(0x20);
+            }
+            else if (val.Length == 1)
+            {
+                inputAdapter.SendUnicodeText(val);
+            }
+            else if (val.StartsWith("Key(", StringComparison.OrdinalIgnoreCase) && val.EndsWith(")") && val.Length == 6)
+            {
+                inputAdapter.SendUnicodeText(val.Substring(4, 1));
+            }
+            else
+            {
+                inputAdapter.SendUnicodeText(val);
+            }
+        }
+
+        static bool TryParsePointSelector(string selector, out int x, out int y)
+        {
+            x = 0;
+            y = 0;
+            if (String.IsNullOrWhiteSpace(selector)) return false;
+            if (!selector.StartsWith("Point(", StringComparison.OrdinalIgnoreCase) || !selector.EndsWith(")"))
+                return false;
+            string inner = selector.Substring(6, selector.Length - 7);
+            string[] parts = inner.Split(',');
+            if (parts.Length != 2) return false;
+            return Int32.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out x) &&
+                   Int32.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out y);
         }
 
         static RecordedActionKind ParseRecordedActionKind(string actionType)

@@ -215,7 +215,8 @@ static class V2FullFeatureChecks
             "PersonalTasksList",
             "SchedulerStatus",
             "RestoreBackupButton",
-            "KnowledgeSaveButton"
+            "KnowledgeSaveButton",
+            "ReplayWorkflowButton"
         };
 
         List<string> missingControls = null;
