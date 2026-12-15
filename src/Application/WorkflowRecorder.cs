@@ -88,6 +88,23 @@ namespace Automation.Application
             }
         }
 
+        public bool RemoveLastNonSensitiveAction()
+        {
+            lock (gate)
+            {
+                if (!isRecording || actions.Count == 0) return false;
+                for (int i = actions.Count - 1; i >= 0; i--)
+                {
+                    if (!actions[i].IsSensitive)
+                    {
+                        actions.RemoveAt(i);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
         public IReadOnlyList<RecordedAction> GetActions()
         {
             lock (gate) { return new List<RecordedAction>(actions); }

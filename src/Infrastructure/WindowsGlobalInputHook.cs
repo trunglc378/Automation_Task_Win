@@ -27,9 +27,13 @@ namespace Automation.Infrastructure
         private const int WM_KEYDOWN = 0x0100;
         private const int WM_SYSKEYDOWN = 0x0104;
         private const int WM_LBUTTONDOWN = 0x0201;
+        private const int VK_BACK = 0x08;
         private const int VK_SHIFT = 0x10;
         private const int VK_CONTROL = 0x11;
+        private const int VK_CAPITAL = 0x14;
         private const int VK_F12 = 0x7B;
+        private const int VK_PACKET = 0xE7;
+        private const uint LLKHF_INJECTED = 0x10;
         private const uint EM_GETPASSWORDCHAR = 0x00D2;
         private const uint SMTO_ABORTIFHUNG = 0x0002;
         private const uint PasswordCheckTimeoutMs = 50;
@@ -119,6 +123,21 @@ namespace Automation.Infrastructure
         private static extern short GetAsyncKeyState(int vKey);
 
         [DllImport("user32.dll")]
+        private static extern short GetKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int ToUnicode(
+            uint wVirtKey,
+            uint wScanCode,
+            byte[] lpKeyState,
+            [Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pwszBuff,
+            int cchBuff,
+            uint wFlags);
+
+        [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
         [DllImport("user32.dll")]
@@ -145,6 +164,8 @@ namespace Automation.Infrastructure
         private string targetWindowTitleFilter;
         private bool isRunning;
         private bool disposed;
+        private long lastHardwareKeyTicks;
+        private bool lastEventWasHardwareKey;
 
         public WindowsGlobalInputHook()
         {
@@ -159,6 +180,7 @@ namespace Automation.Infrastructure
 
         public event Action<CapturedInputEvent> InputCaptured;
         public event Action EmergencyStopRequested;
+        public event Action LastCapturedKeyRevoked;
 
         public bool IsRunning
         {
@@ -310,14 +332,39 @@ namespace Automation.Infrastructure
                         string title = ReadWindowText(hWnd);
                         if (ShouldCaptureWindow(title))
                         {
+                            bool isInjected = (kbd.flags & LLKHF_INJECTED) != 0;
+                            bool capsLockOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+                            string keyText = TranslateVirtualKey(vkCode, (int)kbd.scanCode, shiftPressed, capsLockOn);
+                            if (keyText == null)
+                                return CallNextHookEx(keyboardHookId, nCode, wParam, lParam);
+
+                            long nowTicks = DateTime.UtcNow.Ticks;
+                            if (isInjected && vkCode == VK_BACK && lastEventWasHardwareKey &&
+                                (nowTicks - lastHardwareKeyTicks) <= TimeSpan.FromMilliseconds(80).Ticks)
+                            {
+                                lastEventWasHardwareKey = false;
+                                Action revokeHandler = LastCapturedKeyRevoked;
+                                if (revokeHandler != null)
+                                    revokeHandler();
+                            }
+
+                            if (!isInjected && vkCode != VK_BACK && vkCode != VK_PACKET)
+                            {
+                                lastEventWasHardwareKey = true;
+                                lastHardwareKeyTicks = nowTicks;
+                            }
+                            else if (!isInjected)
+                            {
+                                lastEventWasHardwareKey = false;
+                            }
+
                             bool sensitive = IsSensitiveContext(hWnd, title);
-                            string keyName = FormatVirtualKey(vkCode);
                             RaiseInputCaptured(new CapturedInputEvent
                             {
                                 ActionType = "Key",
                                 WindowTitle = title,
-                                TargetHint = "Key(" + keyName + ")",
-                                Value = sensitive ? "" : keyName,
+                                TargetHint = "Key(" + keyText + ")",
+                                Value = sensitive ? "" : keyText,
                                 IsSensitiveField = sensitive
                             });
                         }
@@ -424,24 +471,81 @@ namespace Automation.Infrastructure
             return false;
         }
 
-        private static string FormatVirtualKey(int vkCode)
+        public static string TranslateVirtualKey(int vkCode, int scanCode, bool shiftPressed, bool capsLockOn)
         {
-            if (vkCode >= 0x30 && vkCode <= 0x39)
-                return ((char)vkCode).ToString();
-            if (vkCode >= 0x41 && vkCode <= 0x5A)
-                return ((char)vkCode).ToString();
-            if (vkCode >= 0x70 && vkCode <= 0x7B)
-                return "F" + (vkCode - 0x6F);
+            if (IsModifierOrLockKey(vkCode))
+                return null;
+
+            if (vkCode == VK_PACKET)
+            {
+                if (scanCode <= 0) return null;
+                char ch = (char)scanCode;
+                if (Char.IsControl(ch)) return null;
+                return ch.ToString();
+            }
 
             switch (vkCode)
             {
                 case 0x08: return "Backspace";
                 case 0x09: return "Tab";
                 case 0x0D: return "Enter";
-                case 0x1B: return "Escape";
+                case 0x1B: return null;
                 case 0x20: return "Space";
                 case 0x2E: return "Delete";
-                default: return "VK_" + vkCode.ToString("X2");
+            }
+
+            if ((vkCode >= 0x70 && vkCode <= 0x87) || (vkCode >= 0x21 && vkCode <= 0x2D))
+                return null;
+
+            byte[] keyState = new byte[256];
+            if (shiftPressed)
+                keyState[VK_SHIFT] = 0x80;
+            if (capsLockOn)
+                keyState[VK_CAPITAL] = 0x01;
+
+            uint mappedScan = scanCode > 0 ? (uint)scanCode : MapVirtualKey((uint)vkCode, 0);
+            var sb = new StringBuilder(8);
+            int written = ToUnicode((uint)vkCode, mappedScan, keyState, sb, sb.Capacity, 0);
+            if (written > 0)
+            {
+                string text = sb.ToString(0, written);
+                if (!String.IsNullOrEmpty(text) && !Char.IsControl(text[0]))
+                    return text;
+            }
+
+            if (vkCode >= 0x30 && vkCode <= 0x39)
+                return ((char)vkCode).ToString();
+            if (vkCode >= 0x41 && vkCode <= 0x5A)
+            {
+                bool upper = shiftPressed ^ capsLockOn;
+                char letter = (char)vkCode;
+                return upper ? letter.ToString() : Char.ToLowerInvariant(letter).ToString();
+            }
+
+            return null;
+        }
+
+        private static bool IsModifierOrLockKey(int vkCode)
+        {
+            switch (vkCode)
+            {
+                case 0x10:
+                case 0x11:
+                case 0x12:
+                case 0x14:
+                case 0x5B:
+                case 0x5C:
+                case 0x90:
+                case 0x91:
+                case 0xA0:
+                case 0xA1:
+                case 0xA2:
+                case 0xA3:
+                case 0xA4:
+                case 0xA5:
+                    return true;
+                default:
+                    return false;
             }
         }
     }

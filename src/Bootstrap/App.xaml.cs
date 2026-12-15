@@ -176,6 +176,7 @@ namespace Automation.Bootstrap
         {
             globalHook.InputCaptured += OnGlobalInputCaptured;
             globalHook.EmergencyStopRequested += OnGlobalEmergencyStopRequested;
+            globalHook.LastCapturedKeyRevoked += delegate { workflowRecorder.RemoveLastNonSensitiveAction(); };
 
             RefreshCatalogList();
             Btn("RecordToggle").Click += delegate
@@ -477,6 +478,14 @@ namespace Automation.Bootstrap
             else if (String.Equals(val, "Space", StringComparison.OrdinalIgnoreCase))
             {
                 inputAdapter.SendSpecialKey(0x20);
+            }
+            else if (String.Equals(val, "Delete", StringComparison.OrdinalIgnoreCase))
+            {
+                inputAdapter.SendSpecialKey(0x2E);
+            }
+            else if (val.StartsWith("VK_", StringComparison.OrdinalIgnoreCase))
+            {
+                // Ignore legacy raw virtual-key codes instead of typing literal "VK_..." text.
             }
             else if (val.Length == 1)
             {

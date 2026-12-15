@@ -24,6 +24,7 @@ static class V2FullFeatureChecks
     public static void RunAll()
     {
         CheckHook01();
+        CheckHook02VietnameseKeyTranslation();
         CheckAiHttp01();
         CheckAiHttp02();
         CheckOpenRpa01();
@@ -61,6 +62,20 @@ static class V2FullFeatureChecks
             stopWrongKey &&
             disposedSafe,
             "HOOK-01");
+    }
+
+    private static void CheckHook02VietnameseKeyTranslation()
+    {
+        string packetD = WindowsGlobalInputHook.TranslateVirtualKey(0xE7, (int)'Đ', false, false);
+        string packetU = WindowsGlobalInputHook.TranslateVirtualKey(0xE7, (int)'ư', false, false);
+        string shiftIgnored = WindowsGlobalInputHook.TranslateVirtualKey(0xA0, 0, true, false);
+        string lowerA = WindowsGlobalInputHook.TranslateVirtualKey(0x41, 0, false, false);
+        string upperA = WindowsGlobalInputHook.TranslateVirtualKey(0x41, 0, true, false);
+        string semicolon = WindowsGlobalInputHook.TranslateVirtualKey(0xBA, 0, false, false);
+
+        Check(packetD == "Đ" && packetU == "ư" && shiftIgnored == null &&
+              lowerA == "a" && upperA == "A" && semicolon == ";",
+              "HOOK-02");
     }
 
     private static void CheckAiHttp01()
