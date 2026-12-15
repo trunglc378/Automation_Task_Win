@@ -38,3 +38,8 @@ Lược đồ mới trong [Báo cáo 4](.docs/Bao%20cao%204/Report4_SDS_VIE.md) 
   - Nâng cấp WPF `WorkflowsView.xaml` thành 5 tab tiếng Việt nối thật tới các dịch vụ lõi trong `App.xaml.cs`.
   - Cập nhật trung thực 4 tệp CSV Báo cáo 5 (`35 Pass / 22 Blocked / 31 NotRun / 0 Failed` trên tổng 88 ca).
 - **Lệnh kiểm tra**: `.\build.ps1 -Test` → **93/93 PASS** (0 lỗi, 0 cảnh báo).
+
+## 15/12/2026 · Ban hành Báo cáo 6 — Hướng dẫn sử dụng phần mềm SATW 2.0
+- **Tệp mới**: `.docs/Bao cao 6/Report6_Huong_Dan_Su_Dung_SATW_2.0_VIE.md` và `.docs/Bao cao 6/Report6_Huong_Dan_Su_Dung_SATW_2.0_VIE.docx`.
+- **Chuẩn trình bày**: Áp dụng kỹ năng `soan-thao-word-docx` và `dinh-dang-tai-lieu-theo-chu-de` (phông `Segoe UI`, bảng màu đồng bộ `#006D67`/`#17304A`/`#F2F5FA`, bảng lặp dòng tiêu đề `tblHeader` + `cantSplit`, đầu trang & số trang tự động).
+- **Kiểm chứng đầu ra**: Đã kiểm tra cấu trúc XML của `.docx` (7 phần XML hợp lệ, 276 đoạn văn, 7 bảng biểu).
