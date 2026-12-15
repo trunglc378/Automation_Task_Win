@@ -20,9 +20,13 @@ namespace Automation.Application
 
         public AnswerResolution Resolve(string questionKey, AiStrategy strategy, Func<string> aiAnswerProvider)
         {
+            bool hasConflict = knowledgeStore.HasVerifiedConflict(questionKey);
             KnowledgeEntry kb = knowledgeStore.GetLatestVerified(questionKey);
+
             if (strategy == AiStrategy.KnowledgeOnly)
             {
+                if (hasConflict)
+                    return new AnswerResolution { State = AnswerResolutionState.ConflictHold, Reason = "Conflicting verified knowledge entries.", AiCalled = false };
                 if (kb == null)
                     return new AnswerResolution { State = AnswerResolutionState.MissingSourceHold, Reason = "No verified knowledge entry.", AiCalled = false };
                 return new AnswerResolution { State = AnswerResolutionState.Resolved, SelectedAnswerText = kb.Answer, Reason = "Matched verified knowledge.", AiCalled = false };
@@ -32,11 +36,20 @@ namespace Automation.Application
             if (strategy == AiStrategy.AiFirst)
             {
                 if (String.IsNullOrWhiteSpace(aiAnswer))
-                    return new AnswerResolution { State = AnswerResolutionState.MissingSourceHold, Reason = "AI returned empty answer.", AiCalled = true };
+                {
+                    if (hasConflict)
+                        return new AnswerResolution { State = AnswerResolutionState.ConflictHold, Reason = "AI returned empty and KnowledgeStore has conflicting verified entries.", AiCalled = true };
+                    if (kb != null)
+                        return new AnswerResolution { State = AnswerResolutionState.Resolved, SelectedAnswerText = kb.Answer, Reason = "AI returned empty; fallback to verified knowledge.", AiCalled = true };
+                    return new AnswerResolution { State = AnswerResolutionState.MissingSourceHold, Reason = "AI returned empty and no verified knowledge entry.", AiCalled = true };
+                }
                 return new AnswerResolution { State = AnswerResolutionState.Resolved, SelectedAnswerText = aiAnswer.Trim(), Reason = "AI First.", AiCalled = true };
             }
 
             // AiVerify: both KB and AI must agree on normalized content; otherwise hold for user review.
+            if (hasConflict)
+                return new AnswerResolution { State = AnswerResolutionState.ConflictHold, Reason = "Conflicting verified knowledge entries.", AiCalled = true };
+
             if (kb == null || String.IsNullOrWhiteSpace(aiAnswer))
                 return new AnswerResolution { State = AnswerResolutionState.MissingSourceHold, Reason = "Missing KB or AI answer for verification.", AiCalled = true };
 

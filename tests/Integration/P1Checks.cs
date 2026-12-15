@@ -19,6 +19,62 @@ static class P1Checks
         string bak = SqliteSchemaMigrator.UpgradeV1ToV2(v1Copy, upgradeV2);
         check(File.Exists(bak) && SqliteSchemaMigrator.GetUserVersion(v1Copy) == "2", "P0 SQLite upgrade-v2.sql on copy");
 
+        // P1/P2 Infrastructure: RunRepository reopens v2 DB + SqliteV2Store persistence & integrity
+        var repoV2 = new RunRepository(v1Copy, schemaV1);
+        var v2Spec = new RunSpec
+        {
+            RunId = "run-v2-1",
+            PathRef = "wf-v2.json",
+            VersionHash = "hash-v2",
+            Records = new List<RecordInput> { new RecordInput { RecordId = "rec-v2-1", RecordKey = "HS-001" } }
+        };
+        var v2Snap = new RunSnapshot { RunId = "run-v2-1", State = RunState.Running, Sequence = 1 };
+        repoV2.InitializeRunAsync(v2Spec, v2Snap, CancellationToken.None).GetAwaiter().GetResult();
+        RunSnapshot recoveredV2 = repoV2.LoadRecoveryAsync("run-v2-1", CancellationToken.None).GetAwaiter().GetResult();
+        check(recoveredV2 != null && recoveredV2.RunId == "run-v2-1", "P1 RunRepository reopens and operates on SQLite v2");
+
+        var v2Store = new SqliteV2Store(v1Copy);
+        check(v2Store.CheckIntegrity(), "P1 SqliteV2Store CheckIntegrity ok");
+        v2Store.SaveKnowledgeEntry(new KnowledgeEntry
+        {
+            QuestionKey = "quy-dinh-luu-tru",
+            SourceRef = "ND30-2020.pdf#p12",
+            Revision = 1,
+            Answer = "Lưu trữ hồ sơ tối thiểu 05 năm.",
+            Verified = true
+        });
+        var kbEntries = v2Store.GetKnowledgeEntries("quy-dinh-luu-tru");
+        check(kbEntries.Count == 1 && kbEntries[0].Verified && kbEntries[0].Answer == "Lưu trữ hồ sơ tối thiểu 05 năm.",
+            "P1 SqliteV2Store knowledge_entry save and read");
+
+        v2Store.SavePersonalTask(new PersonalTask
+        {
+            Id = "task-v2-1",
+            Title = "Tổng hợp báo cáo tuần",
+            DueAtUtc = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc),
+            TriggerKind = TriggerKind.Time,
+            TriggerValue = "08:00",
+            NeedsUi = false
+        });
+        var savedTasks = v2Store.ListPersonalTasks();
+        check(savedTasks.Count == 1 && savedTasks[0].Id == "task-v2-1" && savedTasks[0].Title == "Tổng hợp báo cáo tuần",
+            "P1 SqliteV2Store personal_task save and list");
+
+        bool firstRunRecorded = v2Store.RecordTaskRun("task-v2-1", "2026-06-01", "run-v2-1");
+        bool dupRunRecorded = v2Store.RecordTaskRun("task-v2-1", "2026-06-01", "run-v2-1");
+        check(firstRunRecorded && !dupRunRecorded, "P1 SqliteV2Store task_run blocks duplicate occurrence");
+
+        var reportDraft = new ReportDraft
+        {
+            Id = "draft-v2-1",
+            PeriodKey = "2026-06",
+            Unit = "Phòng Hành chính",
+            TemplateVersion = "v1"
+        };
+        reportDraft.Sources.Add(new ReportMetricRow { Metric = "so_ho_so", SourceKey = "src-1", RecordId = "rec-v2-1", Value = 1m });
+        v2Store.SaveReportDraft(reportDraft);
+        check(v2Store.CheckIntegrity(), "P1 SqliteV2Store report_draft save preserves integrity");
+
         // P1-01: DesktopLease (M03, FR-32)
         var lease = new DesktopLease();
         using (DesktopLeaseToken t1 = lease.TryAcquire("run-1"))
@@ -82,6 +138,40 @@ static class P1Checks
         });
         var rows = tabular.ReadCsv(csvPath);
         check(rows.Count == 1 && rows[0]["HoTen"] == "Trần Thị Bình, Phòng A", "P1 TabularDataAdapter CSV Vietnamese roundtrip");
+
+        // P1-04: TabularDataAdapter JSON & XLSX Vietnamese + leading zero "001" (M05, FR-08)
+        var sampleRows = new IReadOnlyDictionary<string, string>[]
+        {
+            new Dictionary<string, string> { { "MaSo", "001" }, { "HoTen", "Nguyễn Thị Ánh Tuyết" }, { "GhiChu", "Phòng Tổ chức - Hành chính" } },
+            new Dictionary<string, string> { { "MaSo", "002" }, { "HoTen", "Lê Văn Đức" }, { "GhiChu", "Đã kiểm duyệt" } }
+        };
+        string jsonPath = Path.Combine(dir, "sample.json");
+        tabular.WriteJson(jsonPath, sampleRows);
+        var jsonRows = tabular.ReadJson(jsonPath);
+        check(jsonRows.Count == 2 && jsonRows[0]["MaSo"] == "001" && jsonRows[0]["HoTen"] == "Nguyễn Thị Ánh Tuyết",
+            "P1 TabularDataAdapter JSON Vietnamese roundtrip");
+
+        string xlsxPath = Path.Combine(dir, "sample.xlsx");
+        tabular.WriteXlsx(xlsxPath, new[] { "MaSo", "HoTen", "GhiChu" }, sampleRows);
+        var xlsxRows = tabular.ReadXlsx(xlsxPath);
+        check(xlsxRows.Count == 2 && xlsxRows[0]["MaSo"] == "001" && xlsxRows[0]["HoTen"] == "Nguyễn Thị Ánh Tuyết" && xlsxRows[1]["MaSo"] == "002",
+            "P1 TabularDataAdapter XLSX Vietnamese and leading-zero 001 roundtrip");
+
+        // BackupService SQLite .db integrity verification
+        string dbBackupSrc = Path.Combine(dir, "db-src");
+        string dbBackupDst = Path.Combine(dir, "db-bak");
+        Directory.CreateDirectory(dbBackupSrc);
+        File.Copy(v1Copy, Path.Combine(dbBackupSrc, "app.db"), true);
+        var backupSvc = new BackupService();
+        backupSvc.CreateBackup(dbBackupSrc, dbBackupDst);
+        check(backupSvc.VerifyBackup(dbBackupDst), "P1 BackupService verifies valid SQLite .db integrity");
+
+        string badDbSrc = Path.Combine(dir, "bad-db-src");
+        string badDbDst = Path.Combine(dir, "bad-db-bak");
+        Directory.CreateDirectory(badDbSrc);
+        File.WriteAllText(Path.Combine(badDbSrc, "corrupt.db"), "NOT_A_VALID_SQLITE_FILE");
+        backupSvc.CreateBackup(badDbSrc, badDbDst);
+        check(!backupSvc.VerifyBackup(badDbDst), "P1 BackupService rejects corrupted SQLite .db");
 
         // P1-04: ProfileStore offline default & budget 0 (M12, FR-21)
         var profileStore = new ProfileStore(Path.Combine(dir, "profile"));

@@ -39,6 +39,8 @@ namespace Automation.Domain
         public string SourceKey { get; set; }
         public string RecordId { get; set; }
         public decimal Value { get; set; }
+        public bool IsClosingBalance { get; set; }
+        public string PeriodOrder { get; set; }
     }
 
     public sealed class ReportDraft

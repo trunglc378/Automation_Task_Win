@@ -28,9 +28,13 @@ namespace Automation.Infrastructure
             {
                 using (Database db = OpenDatabase())
                 {
-                    if (db.SchemaVersion() == "0")
+                    string version = db.SchemaVersion();
+                    if (version == "0")
+                    {
                         db.ExecuteScript(File.ReadAllText(schemaPath, Encoding.UTF8));
-                    if (db.SchemaVersion() != "1")
+                        version = db.SchemaVersion();
+                    }
+                    if (version != "1" && version != "2")
                         throw new InvalidOperationException("Unsupported SQLite schema version.");
                 }
             }

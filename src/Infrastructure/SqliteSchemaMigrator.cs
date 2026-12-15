@@ -14,28 +14,28 @@ namespace Automation.Infrastructure
         private const int SQLITE_OK = 0;
         private const int SQLITE_ROW = 100;
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_open_v2(byte[] filename, out IntPtr db, int flags, IntPtr vfs);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_close(IntPtr db);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_exec(IntPtr db, byte[] sql, IntPtr callback, IntPtr arg, out IntPtr errmsg);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern void sqlite3_free(IntPtr ptr);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_prepare_v2(IntPtr db, byte[] sql, int nByte, out IntPtr stmt, IntPtr tail);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_step(IntPtr stmt);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr sqlite3_column_text(IntPtr stmt, int iCol);
 
-        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.StdCall)]
+        [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int sqlite3_finalize(IntPtr stmt);
 
         public static string UpgradeV1ToV2(string databasePath, string upgradeScriptPath)

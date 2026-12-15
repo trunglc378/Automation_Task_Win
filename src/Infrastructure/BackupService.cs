@@ -55,6 +55,9 @@ namespace Automation.Infrastructure
                 if (!File.Exists(filePath)) return false;
                 if (!String.Equals(ComputeFileSha256(filePath), expectedHash, StringComparison.OrdinalIgnoreCase))
                     return false;
+                if (filePath.EndsWith(".db", StringComparison.OrdinalIgnoreCase) &&
+                    !SqliteV2Store.CheckDatabaseIntegrity(filePath))
+                    return false;
             }
             return true;
         }

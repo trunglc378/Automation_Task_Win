@@ -79,7 +79,8 @@ namespace Automation.Application
                 Id = Guid.NewGuid().ToString("N"),
                 Name = String.IsNullOrWhiteSpace(newName) ? source.Name + " (Ban sao)" : newName,
                 Description = source.Description,
-                Steps = new List<Step>(source.Steps)
+                Steps = new List<Step>(source.Steps),
+                Dependencies = source.Dependencies != null ? new List<string>(source.Dependencies) : new List<string>()
             };
             return Save(copy);
         }
@@ -100,6 +101,16 @@ namespace Automation.Application
             sb.AppendLine("NAME=" + Escape(wf.Name));
             sb.AppendLine("DESC=" + Escape(wf.Description ?? ""));
             sb.AppendLine("UPDATED=" + wf.UpdatedUtc.ToString("O"));
+            if (wf.Dependencies != null && wf.Dependencies.Count > 0)
+            {
+                var escapedDeps = new List<string>();
+                foreach (string d in wf.Dependencies)
+                {
+                    if (!String.IsNullOrWhiteSpace(d)) escapedDeps.Add(Escape(d.Trim()));
+                }
+                if (escapedDeps.Count > 0)
+                    sb.AppendLine("DEPS=" + String.Join(",", escapedDeps.ToArray()));
+            }
             if (wf.Steps != null)
             {
                 foreach (Step s in wf.Steps)
@@ -128,6 +139,18 @@ namespace Automation.Application
                     {
                         DateTime dt;
                         if (DateTime.TryParse(line.Substring(8), out dt)) wf.UpdatedUtc = dt.ToUniversalTime();
+                    }
+                    else if (line.StartsWith("DEPS="))
+                    {
+                        string rawDeps = line.Substring(5);
+                        if (!String.IsNullOrWhiteSpace(rawDeps))
+                        {
+                            foreach (string dep in rawDeps.Split(','))
+                            {
+                                string cleaned = Unescape(dep).Trim();
+                                if (!String.IsNullOrEmpty(cleaned)) wf.Dependencies.Add(cleaned);
+                            }
+                        }
                     }
                     else if (line.StartsWith("STEP="))
                     {
@@ -244,6 +267,15 @@ namespace Automation.Application
             if (workflow == null) throw new ArgumentNullException("workflow");
             if (String.IsNullOrWhiteSpace(packagePath)) throw new ArgumentException("Package path required.", "packagePath");
 
+            var deps = new List<string>();
+            if (workflow.Dependencies != null)
+            {
+                foreach (string d in workflow.Dependencies)
+                {
+                    if (!String.IsNullOrWhiteSpace(d)) deps.Add(d.Trim());
+                }
+            }
+
             string body = WorkflowCatalog.Serialize(workflow);
             string hash = WorkflowCatalog.ComputeSha256(body);
             var manifest = new PackageManifest
@@ -252,7 +284,8 @@ namespace Automation.Application
                 WorkflowId = workflow.Id ?? Guid.NewGuid().ToString("N"),
                 WorkflowName = workflow.Name ?? "Unnamed",
                 ContentHash = hash,
-                ExportedUtc = DateTime.UtcNow
+                ExportedUtc = DateTime.UtcNow,
+                Dependencies = deps
             };
 
             var sb = new StringBuilder();
@@ -262,6 +295,7 @@ namespace Automation.Application
             sb.AppendLine("WF_NAME=" + manifest.WorkflowName);
             sb.AppendLine("SHA256=" + manifest.ContentHash);
             sb.AppendLine("EXPORTED=" + manifest.ExportedUtc.ToString("O"));
+            sb.AppendLine("DEPS=" + String.Join(",", deps.ToArray()));
             sb.AppendLine("---BODY---");
             sb.Append(body);
 
@@ -272,6 +306,16 @@ namespace Automation.Application
         }
 
         public WorkflowMetadata ImportPackage(string packagePath)
+        {
+            return ImportPackageCore(packagePath, null, false);
+        }
+
+        public WorkflowMetadata ImportPackage(string packagePath, ICollection<string> availableDependencies)
+        {
+            return ImportPackageCore(packagePath, availableDependencies, true);
+        }
+
+        private WorkflowMetadata ImportPackageCore(string packagePath, ICollection<string> availableDependencies, bool enforceDependencies)
         {
             if (String.IsNullOrWhiteSpace(packagePath) || !File.Exists(packagePath))
                 throw new FileNotFoundException("Package file not found.", packagePath);
@@ -286,12 +330,25 @@ namespace Automation.Application
             string body = raw.Substring(idx + marker.Length).TrimStart('\r', '\n');
 
             string expectedHash = null;
+            var headerDeps = new List<string>();
             using (var reader = new StringReader(header))
             {
                 string line;
                 while ((line = reader.ReadLine()) != null)
                 {
                     if (line.StartsWith("SHA256=")) expectedHash = line.Substring(7).Trim();
+                    else if (line.StartsWith("DEPS="))
+                    {
+                        string rawDeps = line.Substring(5).Trim();
+                        if (!String.IsNullOrEmpty(rawDeps))
+                        {
+                            foreach (string dep in rawDeps.Split(','))
+                            {
+                                string cleaned = dep.Trim();
+                                if (!String.IsNullOrEmpty(cleaned)) headerDeps.Add(cleaned);
+                            }
+                        }
+                    }
                 }
             }
 
@@ -301,6 +358,43 @@ namespace Automation.Application
 
             WorkflowMetadata wf = WorkflowCatalog.Deserialize(body);
             wf.VersionHash = actualHash;
+
+            var mergedDeps = new List<string>();
+            var seenDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string d in headerDeps)
+            {
+                if (seenDeps.Add(d)) mergedDeps.Add(d);
+            }
+            if (wf.Dependencies != null)
+            {
+                foreach (string d in wf.Dependencies)
+                {
+                    if (!String.IsNullOrWhiteSpace(d) && seenDeps.Add(d.Trim())) mergedDeps.Add(d.Trim());
+                }
+            }
+            wf.Dependencies = mergedDeps;
+
+            if (enforceDependencies && mergedDeps.Count > 0)
+            {
+                var available = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (availableDependencies != null)
+                {
+                    foreach (string a in availableDependencies)
+                    {
+                        if (!String.IsNullOrWhiteSpace(a)) available.Add(a.Trim());
+                    }
+                }
+
+                var missing = new List<string>();
+                foreach (string req in mergedDeps)
+                {
+                    if (!available.Contains(req)) missing.Add(req);
+                }
+
+                if (missing.Count > 0)
+                    throw new InvalidOperationException("Missing required package dependencies: " + String.Join(", ", missing.ToArray()));
+            }
+
             return wf;
         }
     }

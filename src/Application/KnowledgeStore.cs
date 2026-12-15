@@ -78,6 +78,30 @@ namespace Automation.Application
             return best;
         }
 
+        public bool HasVerifiedConflict(string questionKey)
+        {
+            if (String.IsNullOrWhiteSpace(questionKey)) return false;
+            string firstAnswer = null;
+            lock (gate)
+            {
+                foreach (KnowledgeEntry e in entries.Values)
+                {
+                    if (!e.Verified) continue;
+                    if (!String.Equals(e.QuestionKey, questionKey, StringComparison.OrdinalIgnoreCase)) continue;
+                    string normalized = (e.Answer ?? "").Trim().ToLowerInvariant();
+                    if (firstAnswer == null)
+                    {
+                        firstAnswer = normalized;
+                    }
+                    else if (firstAnswer != normalized)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         public void ExportToFile(string filePath)
         {
             var sb = new StringBuilder();

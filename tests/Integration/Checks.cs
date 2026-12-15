@@ -24,6 +24,7 @@ class Checks
         try {
             var view=new Desktop().View;
             Check(view.FindName("Start")!=null && view.FindName("Items")!=null,"WPF resource and bindings");
+            Check(view.FindName("MainTabs")!=null && view.FindName("OnlineToggle")!=null && view.FindName("KnowledgeSearch")!=null && view.FindName("BackupButton")!=null,"WPF new tabs and controls");
             view.Close();
             Run(dir).GetAwaiter().GetResult();
             return 0;

@@ -13,6 +13,8 @@ namespace Automation.Application
         private readonly IWorkflowAdapter workflow;
         private readonly TargetGuard guard;
         private readonly OnlinePolicy policy;
+        private readonly DesktopLease desktopLease;
+        private readonly Action releaseHeldInputs;
         private readonly WorkflowVariableBinder binder = new WorkflowVariableBinder();
         private readonly SemaphoreSlim commands = new SemaphoreSlim(1, 1);
         private readonly SemaphoreSlim effects = new SemaphoreSlim(1, 1);
@@ -27,6 +29,17 @@ namespace Automation.Application
         public event Action<RunSnapshot> SnapshotChanged;
 
         public ExecutionCoordinator(IRunRepository repository, IWorkflowAdapter workflow, TargetGuard guard, OnlinePolicy policy = null)
+            : this(repository, workflow, guard, policy, null, null)
+        {
+        }
+
+        public ExecutionCoordinator(
+            IRunRepository repository,
+            IWorkflowAdapter workflow,
+            TargetGuard guard,
+            OnlinePolicy policy,
+            DesktopLease desktopLease,
+            Action releaseHeldInputs = null)
         {
             if (repository == null) throw new ArgumentNullException("repository");
             if (workflow == null) throw new ArgumentNullException("workflow");
@@ -34,6 +47,8 @@ namespace Automation.Application
             this.workflow = workflow;
             this.guard = guard;
             this.policy = policy;
+            this.desktopLease = desktopLease;
+            this.releaseHeldInputs = releaseHeldInputs;
         }
 
         public async Task<RunSnapshot> StartAsync(RunSpec runSpec, RunMode mode, CancellationToken ct)
@@ -88,10 +103,23 @@ namespace Automation.Application
 
         public Task PauseAsync(string runId) { return ControlAsync(runId, RunState.Paused); }
         public Task CancelAsync(string runId) { return ControlAsync(runId, RunState.Cancelled); }
-        public Task EmergencyStopAsync(string runId) { return ControlAsync(runId, RunState.Stopped); }
+        public async Task EmergencyStopAsync(string runId)
+        {
+            try
+            {
+                await ControlAsync(runId, RunState.Stopped).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (releaseHeldInputs != null) releaseHeldInputs();
+            }
+        }
 
         public async Task<StepOutcome> ExecuteStepAsync(StepContext context, Step step, CancellationToken ct)
         {
+            if (step.Enabled.HasValue && !step.Enabled.Value)
+                return StepOutcome.Of(OutcomeKind.Confirmed, "Step is disabled and skipped.");
+
             if (step.HasExternalEffect && !context.FinalStep)
                 throw new InvalidOperationException("Only the final step can write to an external target.");
 
@@ -138,6 +166,8 @@ namespace Automation.Application
 
         private async Task<RunSnapshot> RunAsync(CancellationToken ct)
         {
+            DesktopLeaseToken lease = desktopLease != null ? desktopLease.AcquireOrThrow(current.RunId) : null;
+            using (lease)
             using (var tokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 lock (control)
@@ -154,6 +184,17 @@ namespace Automation.Application
                         tokenSource.Token.ThrowIfCancellationRequested();
                         var record = specification.Records[current.RecordIndex];
                         var step = definition.Steps[current.StepIndex];
+                        if (step.Enabled.HasValue && !step.Enabled.Value)
+                        {
+                            Advance(true);
+                            if (current.RecordIndex >= specification.Records.Count)
+                            {
+                                await SaveAsync(current.Failed == 0 ? RunState.Completed : RunState.Failed, "Skipped disabled step.").ConfigureAwait(false);
+                                return Copy(current);
+                            }
+                            continue;
+                        }
+
                         var context = new StepContext
                         {
                             RunId = current.RunId, RecordId = record.RecordId, RecordKey = record.RecordKey,
@@ -207,27 +248,34 @@ namespace Automation.Application
                 expected = RecordState.InFlight;
             }
 
-            StepOutcome outcome;
-            bool dispatched = false;
-            try
+            StepOutcome outcome = null;
+            int maxRetries = (!step.HasExternalEffect && step.RetryLimit > 0) ? step.RetryLimit : 0;
+            for (int attempt = 0; attempt <= maxRetries; attempt++)
             {
-                VerifiedTarget target = null;
-                if (window != null)
-                    target = await guard.VerifyContextAsync(window, context.RecordKey, context.StepKey, ct).ConfigureAwait(false);
-                ct.ThrowIfCancellationRequested();
-                if (window != null && target == null)
-                    outcome = StepOutcome.Of(OutcomeKind.NotDispatched, "Target context changed.");
-                else
+                bool dispatched = false;
+                try
                 {
-                    dispatched = true;
-                    outcome = await workflow.ExecuteAsync(bound, target, ct).ConfigureAwait(false);
+                    VerifiedTarget target = null;
+                    if (window != null)
+                        target = await guard.VerifyContextAsync(window, context.RecordKey, context.StepKey, ct).ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                    if (window != null && target == null)
+                        outcome = StepOutcome.Of(OutcomeKind.NotDispatched, "Target context changed.");
+                    else
+                    {
+                        dispatched = true;
+                        outcome = await workflow.ExecuteAsync(bound, target, ct).ConfigureAwait(false);
+                    }
                 }
-            }
-            catch (Exception)
-            {
-                outcome = dispatched && step.HasExternalEffect
-                    ? StepOutcome.Of(OutcomeKind.Unknown, "Target effect could not be verified.")
-                    : StepOutcome.Of(ct.IsCancellationRequested ? OutcomeKind.NotDispatched : OutcomeKind.Failed, "Step execution interrupted.");
+                catch (Exception)
+                {
+                    outcome = dispatched && step.HasExternalEffect
+                        ? StepOutcome.Of(OutcomeKind.Unknown, "Target effect could not be verified.")
+                        : StepOutcome.Of(ct.IsCancellationRequested ? OutcomeKind.NotDispatched : OutcomeKind.Failed, "Step execution interrupted.");
+                }
+
+                if (step.HasExternalEffect || outcome == null || outcome.Kind != OutcomeKind.Failed || ct.IsCancellationRequested)
+                    break;
             }
 
             if (outcome == null || (step.HasExternalEffect && outcome.Kind == OutcomeKind.Confirmed &&

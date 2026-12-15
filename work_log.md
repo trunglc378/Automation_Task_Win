@@ -28,3 +28,13 @@ Lược đồ mới trong [Báo cáo 4](.docs/Bao%20cao%204/Report4_SDS_VIE.md) 
 - **Phạm vi**: P0 (kiểm chứng SQLite v2 trên bản sao, lập tài liệu tiến độ), P1 (M01–M04, M05 cơ bản, M12), P2 (M05–M07, M11, sao lưu), P3 (M08–M10), P4 (kịch bản đóng gói offline `tools/package-offline.ps1`).
 - **Lệnh kiểm tra**: `.\build.ps1 -Test` → **60/60 PASS** (0 lỗi biên dịch).
 - **Giới hạn**: Chưa có binary `tesseract.exe`, `.NET SDK`, `iscc` trên máy hiện tại để tạo bộ cài Inno Setup và chạy nghiệm thu máy sạch.
+
+## 15/12/2026 · Kiểm toán Multi-Agent, khắc phục chênh lệch và cập nhật Báo cáo 5
+- **Điều phối**: Agent chính + 6 lượt agent phụ (2 Kiểm toán: Business/Test & Architecture/Review; 4 Triển khai/Kiểm thử chia 2 đợt song song: Agent A Domain/Application, Agent B Infrastructure/SQLite v2, Agent C WPF 5-tab UI, Agent D Report 5 CSV).
+- **Khắc phục chính**:
+  - Mở khóa SQLite v2 trong `RunRepository`, thống nhất `Cdecl` cho `winsqlite3.dll`, tạo `SqliteV2Store` lưu bền vững bảng v2 + `PRAGMA integrity_check` trong `BackupService`.
+  - Bổ sung đọc/ghi JSON và Excel `.xlsx` (OpenXML bảo toàn `"001"` & tiếng Việt) trong `TabularDataAdapter`; bổ sung Win32 `SetForegroundWindow`/`SendUnicodeText`.
+  - Gắn `DesktopLease`, `ReleaseAllHeldInputs()` (BR-10), `Step.Enabled`/`RetryLimit` vào `ExecutionCoordinator`; bổ sung kiểm phụ thuộc gói `.satwpkg`, `ReportBuilder` (lọc trùng, tồn cuối kỳ, tỷ lệ mẫu 0), `TemplateRenderer.RenderForReview`, `DocumentIntake.CreateWorkingCopy`, `KnowledgeStore.HasVerifiedConflict`, `AnswerResolver` fallback và `SessionConnector` (FR-34, BR-12).
+  - Nâng cấp WPF `WorkflowsView.xaml` thành 5 tab tiếng Việt nối thật tới các dịch vụ lõi trong `App.xaml.cs`.
+  - Cập nhật trung thực 4 tệp CSV Báo cáo 5 (`35 Pass / 22 Blocked / 31 NotRun / 0 Failed` trên tổng 88 ca).
+- **Lệnh kiểm tra**: `.\build.ps1 -Test` → **93/93 PASS** (0 lỗi, 0 cảnh báo).

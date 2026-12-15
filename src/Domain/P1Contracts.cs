@@ -15,10 +15,12 @@ namespace Automation.Domain
         public string VersionHash { get; set; }
         public DateTime UpdatedUtc { get; set; }
         public List<Step> Steps { get; set; }
+        public List<string> Dependencies { get; set; }
 
         public WorkflowMetadata()
         {
             Steps = new List<Step>();
+            Dependencies = new List<string>();
         }
     }
 
@@ -49,6 +51,12 @@ namespace Automation.Domain
         public string WorkflowName { get; set; }
         public string ContentHash { get; set; }
         public DateTime ExportedUtc { get; set; }
+        public List<string> Dependencies { get; set; }
+
+        public PackageManifest()
+        {
+            Dependencies = new List<string>();
+        }
     }
 
     public sealed class UserProfileConfig

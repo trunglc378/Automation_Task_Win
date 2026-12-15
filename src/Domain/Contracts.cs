@@ -61,6 +61,8 @@ namespace Automation.Domain
         public string ValueTemplate { get; set; }
         public bool HasExternalEffect { get; set; }
         public TargetSpec Target { get; set; }
+        public bool? Enabled { get; set; }
+        public int RetryLimit { get; set; }
     }
 
     public sealed class BoundStep
