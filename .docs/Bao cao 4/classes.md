@@ -2,9 +2,51 @@
 
 [Trở về SDS](Report4_SDS_VIE.md) · [Sơ đồ lớp](diagrams/classes.svg)
 
-Các chữ ký dưới đây là đề xuất C# để thống nhất cách gọi. Dấu + trên sơ đồ chỉ thao tác public, dấu − chỉ thành viên private. Hình rút gọn danh sách tham số. Các kiểu vận chuyển dữ liệu do dự án định nghĩa cần được kiểm chứng với runtime của commit OpenRPA tại M3.
+Tài liệu v2.0 ghi API đọc được từ mã bản thử TXT và hợp đồng mở rộng của SATW. Các khối thuộc kiến trúc mục tiêu mô tả chữ ký dự kiến cho OpenRPA và các adapter đích. Dấu + trên sơ đồ chỉ thao tác public, dấu − chỉ thành viên private. Runtime OpenRPA thuộc bước P0.
 
-## Thành viên chính
+## Mã hiện có và cách ghép bản thử
+
+Bản TXT giới hạn tác động ngoài ở bước cuối. Trạng thái Review chặn tiếp tục. Dừng có thể kết thúc phiên với bản ghi UNKNOWN, vì vậy cần kiểm tra cả trạng thái bản ghi và bằng chứng trước lượt mới. LocalFilePath.Validate kiểm đường dẫn cục bộ ngay trước thao tác.
+
+`Desktop` tại [Bootstrap](../../src/Bootstrap/App.xaml.cs) ghép `TextBatchAdapter` vừa làm `IWorkflowAdapter`, vừa làm `ITargetProbe`. Bộ probe TXT luôn trả tập cửa sổ rỗng và kết quả xác minh sai. Bước TXT không khai báo mục tiêu Windows. `RunRepository` nhận đường dẫn kho và DDL v1. Hai phương thức khởi tạo/lưu chỉ ghi kho cục bộ theo từng phiên. `SnapshotChanged` gửi một bản sao DTO; WPF lọc mã phiên và số thứ tự trên luồng UI.
+
+| Thành phần đã có | Chữ ký hoặc dữ liệu đáng chú ý | Hành vi, lỗi và giới hạn |
+|---|---|---|
+| `Bootstrap.Desktop` | `Desktop()`, `Window View`, `static RunRepository OpenStore(string dir)` | Nạp XAML nhúng, chọn TXT và thư mục kết quả, cập nhật tiến độ với Dispatcher. Mỗi lượt có thư mục mới. Cấu hình tìm kiếm là `.satw` chứa dấu định dạng `SATW1` và chuỗi truy vấn. |
+| `Application.ExecutionCoordinator` | `ExecutionCoordinator(IRunRepository repository, IWorkflowAdapter workflow, TargetGuard guard, OnlinePolicy policy = null)`, `event Action<RunSnapshot> SnapshotChanged` | Khóa lệnh và tác động bằng semaphore theo instance. `StartAsync` nạp, kiểm workflow rồi gọi `InitializeRunAsync`. `ResumeAsync` chỉ chạy tiếp khi phiên PAUSED còn trong bộ nhớ và kiểm lại đích trên bước có mục tiêu. Nếu phiên chỉ còn trong DB, trả snapshot. |
+| `Application.WorkflowVariableBinder` | `string Bind(string template, IReadOnlyDictionary<string, string> variables)` | Thay biến `${...}` bằng dữ liệu đã truyền. Thiếu biến thì báo lỗi khi chuẩn bị bước. |
+| `Application.TargetGuard` | `TargetGuard(ITargetProbe probe)`, `ResolveAsync`, `VerifyContextAsync` | Dò qua cổng với timeout. Chỉ trả cửa sổ/đích khi duy nhất và ngữ cảnh còn hợp lệ. |
+| `Infrastructure.TextBatchAdapter` | `TextBatchAdapter(string[] files, string output, string phrase)`, `RunSpec CreateSpec(string id)`, phương thức của `IWorkflowAdapter` và `ITargetProbe` | Ánh xạ mỗi tệp vào một bản ghi, giữ danh sách đầu vào cố định. Ghi tệp tạm rồi di chuyển tới tên kết quả mới. Xác nhận bằng tên tệp kết quả; nếu I/O không rõ nhưng đích tồn tại, trả UNKNOWN. |
+| `Infrastructure.RunRepository` | `RunRepository(string databasePath, string schemaPath)` và hợp đồng `IRunRepository` bên dưới | Dùng winsqlite3.dll và DDL v1. Khóa ngoại bật mỗi kết nối. Một giao dịch cho mỗi lần ghi; state và event commit cùng nhau. Đọc phục hồi tổng hợp `IN_FLIGHT` hoặc `UNKNOWN` vào số chờ đối chiếu. Schema khác v1 bị từ chối. |
+| `Application.DocumentService` | `DocumentService(IDocumentReader reader, IOcrEngine engine)`, `ExtractAsync`, `ReviewAsync`, `string ReadVerifiedValue(string fieldKey)` | Gọi cổng đọc lớp chữ và OCR. Bộ ánh xạ trường và hàm kiểm tra nhận qua `ExtractionSpec`. Kho soát trong bộ nhớ; khóa trùng hoặc giá trị sửa sai báo lỗi. Chỉ trả biến đã soát hoặc hợp lệ. |
+| `Application.OnlinePolicy` | `Mode`, `Evaluate`, `SetModeAsync`, `Task<T> DispatchAsync<T>(PolicyGrant grant, Func<CancellationToken, Task<T>> start, CancellationToken ct)` | Mặc định Offline. Kiểm quyền máy, thao tác, loại dữ liệu và thế hệ quyền trước khi gọi delegate. Đổi chế độ vô hiệu quyền cũ và hủy token của thế hệ cũ. Phần giá/nhà cung cấp/quyền gửi cuối là hợp đồng v2 mục tiêu. |
+
+Hợp đồng lưu tiến độ đang có trong [Contracts.cs](../../src/Application/Ports/Contracts.cs):
+
+```csharp
+Task InitializeRunAsync(RunSpec spec, RunSnapshot snapshot, CancellationToken ct);
+Task SaveRunAsync(RunSnapshot snapshot, CancellationToken ct);
+Task<bool> MarkInFlightAsync(string runId, string recordId, string stepKey, RecordState expectedState, CancellationToken ct);
+Task<bool> RecordOutcomeAsync(StepContext context, StepOutcome outcome, RecordState expectedState, CancellationToken ct);
+Task<RunSnapshot> LoadRecoveryAsync(string runId, CancellationToken ct);
+```
+
+`StepContext` có `FinalStep` và `Online`. Đối chiếu chỉ nhận `Unknown` hoặc `InFlight` và cần căn cứ có mã tham chiếu. `Saved` có thể xác nhận bước, `NotSaved` đưa về Pending để người vận hành quyết định tiếp tục. Trước lúc ghi bên ngoài, `MarkInFlightAsync` kiểm trạng thái và commit dấu. Kết quả ghi có hạn thời gian riêng, kể cả sau tín hiệu hủy. Phiên chỉ còn trong SQLite được mở dưới dạng snapshot; khôi phục ngữ cảnh đích, luồng đối chiếu có UI và phát lại sau khởi động cần triển khai thêm.
+
+## Hợp đồng mở rộng v2
+
+| Hợp đồng thiết kế | Đầu vào và đầu ra | Điều kiện hoặc lỗi |
+|---|---|---|
+| `DocumentIntake` và `TemplateRenderer` | Tham chiếu nguồn, mẫu có phiên bản, tập trường đã duyệt → bản làm việc hoặc tài liệu xuất có vết nguồn. | Tên trùng sinh tên riêng. Trường thiếu chuyển chờ soát. Chỉ sử dụng tài nguyên được cấu hình. |
+| `ReportBuilder` và `KnowledgeStore` | Kỳ, phạm vi/chỉ tiêu hoặc câu hỏi chuẩn hóa và nguồn → báo cáo với tập đóng góp hoặc kết quả tìm có căn cứ. | Xung đột nguồn cần xem xét. Mẫu số 0 trả chưa tính được. Các bản kiến thức còn giữ lịch sử theo nguồn và phiên bản. |
+| `ProviderRouter`, `ConsentPolicy` và `PlanValidator` | Nhà cung cấp, ngân sách, loại dữ liệu, quyền và kế hoạch bước → quyền gửi hoặc kết quả kiểm kế hoạch. | Ngân sách mặc định 0, chuyển dịch vụ cần cấp phép. Kiểm tách quyền dữ liệu, quyền thực thi, quyền gửi cuối. Bước cần mạng được đánh dấu nếu cấu hình là Offline. |
+| `AnswerResolver` và `SubmissionGuard` | Câu hỏi, nguồn, chiến lược và chế độ → gợi ý có căn cứ hoặc yêu cầu chạy bước qua M03. | Xung đột, thiếu điều kiện hay tác động trước chưa rõ thì chờ người dùng. |
+| `TaskSchedulerService` và `DesktopLease` | Công việc, điều kiện kích hoạt, thông tin desktop → khóa lần chạy và quyền thực thi có hiệu lực giới hạn. | Bản ghi kích hoạt trùng dùng lại phiên. Tác vụ UI chờ nếu khóa máy hoặc desktop bận. Hạn công việc được quản lý riêng. |
+| `ProfileStore` và `BackupService` | Hồ sơ Windows, đường dẫn kho, manifest → cấu hình cục bộ hoặc snapshot sao lưu/khôi phục. | Kiểm toàn vẹn, phiên bản và quyền ở vùng tạm trước đổi kho, bảo toàn kho hiện tại khi phép kiểm thất bại. |
+
+## Hợp đồng kiến trúc mục tiêu của tám lớp
+
+### Thành viên chính
 
 | Lớp | Trường private đề xuất | Mục đích và vòng đời |
 |---|---|---|
@@ -17,7 +59,7 @@ Các chữ ký dưới đây là đề xuất C# để thống nhất cách gọ
 | OnlinePolicy | `bool enabled`, `long generation` | Vô hiệu hóa quyền cũ ngay khi đổi chính sách. |
 | ConnectorGateway | `OnlinePolicy policy`, `HttpClient client` | Kiểm tra lần cuối trước khi gửi, tái sử dụng client theo cấu hình dịch vụ. |
 
-## Các phương thức công khai
+### Các phương thức công khai
 
 Mỗi khối bắt đầu bằng tên lớp. Tham số `ct` kiểu `CancellationToken` dùng để dừng công việc có hỗ trợ hủy. Sau khi tác động bên ngoài có thể đã xảy ra, phần cập nhật nhật ký dùng thời hạn riêng để ghi nhận kết quả chưa xác định kể cả khi token thao tác đã hủy.
 
@@ -65,7 +107,7 @@ public Task<RemoteOutcome> SendAsync(OutboundRequest request, PolicyGrant policy
 public Task<RemoteOutcome> ReconcileAsync(string connector, string operationKey, CancellationToken ct);
 ```
 
-## Ngữ nghĩa tham số và kết quả
+### Ngữ nghĩa tham số và kết quả
 
 | Nhóm | Quy ước |
 |---|---|

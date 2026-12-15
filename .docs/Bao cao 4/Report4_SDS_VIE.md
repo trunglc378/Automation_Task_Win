@@ -4,6 +4,33 @@
 
 Căn cứ [yêu cầu phần mềm](../Yeu%20cau%20phan%20mem.md) và [Báo cáo 1](../Bao%20cao%201/Report1_Gioi_thieu.md). Phạm vi mới dùng 12 mô-đun, 8 tình huống, 34 FR, 13 BR và 15 NFR. Các tiêu chí mô tả hành vi cần kiểm chứng.
 
+SATW là ứng dụng desktop cá nhân cho Windows. Người dùng chuẩn bị đầu vào, thiết kế hoặc chọn quy trình, quan sát lần chạy và đối chiếu tác động trước khi tiếp tục. Mỗi cài đặt dùng hồ sơ Windows hiện hành. Nguồn nghiệp vụ dùng các trường và mẫu có thể cấu hình; SATW tiếp nhận các năng lực dùng chung của SACD trong cùng ứng dụng. Luồng trình ký, điều hành nhiều máy, phân quyền tổ chức và chuyển hồ sơ giữa hai máy nằm ngoài phạm vi. Kho kiến thức, OCR bằng CPU, báo cáo và lập lịch được thiết kế để hoạt động cục bộ. AI trực tuyến là tùy chọn theo cấu hình, quyền và hạn mức; môi trường cục bộ dùng mô hình nhận dạng ký tự Tesseract Việt/Anh.
+
+Tài liệu này phục vụ triển khai, rà soát hợp đồng và thiết kế kiểm thử. Kiến trúc mục tiêu dựa trên [Ngữ cảnh dự án v2.0](../PROJECT_CONTEXT.md), [quy tắc phối hợp](../MULTI_AGENT.md), [SRS](../Bao%20cao%203/Report3_SRS_VIE.md) và [yêu cầu hợp nhất](../Yeu%20cau%20phan%20mem.md). Các mục 1–4 mô tả kiến trúc mục tiêu của lõi, mục 5 truy vết đến kiểm chứng và mục 6 mô tả chức năng bổ sung. Phần dưới ghi rõ phạm vi đang có trong mã.
+
+## Hiện trạng bản thử TXT
+
+| Thành phần | Hành vi đọc được từ mã | Phạm vi thiết kế còn cần triển khai hoặc kiểm chứng |
+|---|---|---|
+| WPF và cấu hình cục bộ | `Desktop` nạp `WorkflowsView.xaml`. Chọn nhiều TXT, lưu/mở điều kiện tìm kiếm dạng `.satw`, chọn thư mục kết quả mới, chạy liên tục, tạm dừng, tiếp tục hoặc dừng. Snapshot lên luồng UI và bị bỏ nếu khác mã phiên hoặc có số thứ tự cũ. | SCR-01–12 là giao diện mục tiêu. Bản thử dùng một cửa sổ. `.satw` hiện lưu chuỗi tìm kiếm, định dạng workflow OpenRPA và gói FR-18 thuộc thiết kế. |
+| Xử lý TXT | `TextBatchAdapter` dùng quy trình cố định `local.text.check` phiên bản `1`, đọc UTF-8 mức tối đa 16 MiB/tệp, ghi một tệp kết quả đánh số cho mỗi đầu vào, kèm tên gốc và nhãn Đạt/Không đạt. | Giá trị `1` là định danh phiên bản của adapter mẫu. Xác minh băm nội dung cho định nghĩa OpenRPA, Excel/CSV/JSON và các kết nối khác cần adapter tương ứng. |
+| Thực thi và SQLite | Điều phối kiểm workflow qua cổng, giữ khóa trong một instance, commit dấu trước ghi và ghi kết quả riêng. SQLite lưu phiên, bản ghi và event v1 tại thư mục kết quả đã chọn. Mở phiên cũ qua lõi chỉ trả snapshot. | Phục hồi có kiểm chứng qua lần khởi động, quyền độc quyền toàn desktop, hotkey và nhả đầu vào Windows thuộc thiết kế. Các tệp dữ liệu v2 và migration thuộc mục 6.3. |
+| OCR và Online | Có `DocumentService`, cổng đọc/render và cổng OCR, cùng `OnlinePolicy` có kiểm quyền và thế hệ. Bản thử TXT ghép `TargetGuard` với probe rỗng và khởi tạo điều phối không có chính sách Online. | PDFium, PdfPig, Tesseract thực, nhận diện Windows, connector, nhà cung cấp AI, kho kiến thức, báo cáo, lịch và sao lưu cần triển khai/kiểm chứng theo P0–P4. |
+
+Build hiện tại dùng `build.ps1` ở gốc để biên dịch C# 5, x64 trên .NET Framework 4.8, đóng gói tài nguyên XAML và DDL v1 vào ứng dụng thử. Phương án runtime cho OpenRPA và đóng gói offline vẫn chịu cổng P0. Mô tả này dựa trên rà soát mã; các minh chứng build, chạy thử và nghiệm thu thuộc báo cáo kiểm thử.
+
+Trong bản thử hiện tại, một bước có `HasExternalEffect=true` phải là bước cuối của bản ghi. Bộ điều phối từ chối định nghĩa vi phạm trước khi tạo phiên. Lệnh gọi bước riêng và đối chiếu không được bỏ qua điều kiện này. Muốn hỗ trợ nhiều lần ghi phải bổ sung khóa theo từng bước và bằng chứng phục hồi độc lập. Xem [nhật ký triển khai và kiểm thử](../../work_log.md).
+
+### Các lớp tham gia lượt chạy TXT
+
+![Phụ thuộc trong bản thử TXT](diagrams/Runtime.svg)
+
+Trang Runtime trong [nguồn draw.io sáu trang](diagrams/SDS.drawio) thể hiện cổng chính của luồng tệp. TextBatchAdapter thực hiện IWorkflowAdapter và cung cấp probe rỗng. LocalFilePath kiểm đường dẫn ổ cục bộ, thành phần chuyển hướng và tên thiết bị trước thao tác tệp. Đây là kiểm tra tại thời điểm truy cập, không bảo đảm chống được thay đổi đường dẫn đồng thời từ tiến trình khác.
+
+![Các điểm xác nhận và đối chiếu](diagrams/Checkpoint.svg)
+
+Trang Checkpoint mô tả bước cuối. Mỗi lần ghi trạng thái bản ghi và sự kiện dùng chung giao dịch. Nếu tiến trình dừng trước khi lưu ảnh chụp phiên, phải kiểm lại trạng thái bản ghi. Số thứ tự tệp trong lô không thay thế khóa nghiệp vụ liên phiên.
+
 ## Kiến trúc v2.0
 
 Các sơ đồ và hợp đồng lõi mục 1–4 mô tả UC-01–04. Mục 6 mở rộng thiết kế cho UC-05–08. Mã M01–M12 chỉ trách nhiệm trong cùng ứng dụng, không yêu cầu 12 dịch vụ hoặc máy chủ. Cùng một người có thể thiết kế và vận hành trên hồ sơ Windows của mình.
@@ -43,7 +70,7 @@ flowchart TD
 
 #### 1.1. Kiến trúc phần mềm
 
-Ứng dụng desktop chạy trên Windows. Người thiết kế ghi và sửa quy trình OpenRPA. Người vận hành chọn bộ dữ liệu, chạy, theo dõi, tiếp quản hoặc đối chiếu kết quả. Mỗi desktop có tối đa một phiên sở hữu quyền phát thao tác tại một thời điểm. PDF/OCR và bộ dữ liệu bảng chạy tại máy. Connector và AI nằm sau cổng kiểm quyền online.
+Trong kiến trúc mục tiêu, ứng dụng desktop chạy trên Windows. Người thiết kế ghi và sửa quy trình OpenRPA. Người vận hành chọn bộ dữ liệu, chạy, theo dõi, tiếp quản hoặc đối chiếu kết quả. Mỗi desktop có tối đa một phiên sở hữu quyền phát thao tác tại một thời điểm. PDF/OCR và bộ dữ liệu bảng chạy tại máy. Connector và AI nằm sau cổng kiểm quyền online.
 
 ```mermaid
 flowchart TB
@@ -137,6 +164,8 @@ Khi lưu workflow, chuẩn bị tệp mới tại vùng cục bộ, xác minh n�
 Khóa duy nhất `(run_id, item_key)` khử trùng hàng tiến độ trong một phiên. Chống ghi trùng tại đích và giữa hai phiên dựa vào khóa nghiệp vụ và bằng chứng ở đích. Bộ thực thi lưu từng điểm xác nhận quan trọng vào lịch sử, khôi phục ngân sách retry từ dấu vết thuộc đúng phiên, bản ghi và bước. Khi thiếu bằng chứng về số lượt hoặc kết quả, yêu cầu đối chiếu thủ công trước lần phát kế tiếp.
 
 ### 2. Thiết kế chi tiết theo chức năng
+
+Các trình tự UC-01–04 ở mục này đặc tả thiết kế mục tiêu. Bản thử TXT hiện thực một nhánh đọc tệp và ghi kết quả cục bộ qua cổng thực thi.
 
 #### 2.1. Sơ đồ lớp cốt lõi
 
@@ -264,6 +293,8 @@ sequenceDiagram
 
 ### 3. Đặc tả lớp và hợp đồng
 
+Bảng giữ ánh xạ kiến trúc mục tiêu. Xem chữ ký thực tế, các cổng đã có và các lớp còn dự kiến trong [phụ lục hợp đồng lớp](classes.md).
+
 Các chữ ký mô tả thiết kế mục tiêu. Kết quả đặt trong DTO bất biến có mã kết quả và thông tin đã lọc. `CancellationToken` truyền qua tác vụ dài. Lệnh hủy ngăn việc mới. Đối với bước có thể đã phát, lưu kết quả theo bằng chứng với thời hạn ghi nhật ký riêng. [Chữ ký và kiểu dữ liệu](classes.md).
 
 | Gói / lớp | Dữ liệu và phụ thuộc | Phương thức | Hợp đồng kết quả và lỗi |
@@ -289,6 +320,8 @@ Các chữ ký mô tả thiết kế mục tiêu. Kết quả đặt trong DTO b
 | Nhật ký → Người xem | Tách chứng cứ tối thiểu đã lọc khỏi dữ liệu thô và bí mật. Định dạng/projection hiển thị áp dụng chính sách DEC-07. |
 
 ### 4. Đặc tả giao diện và thiết kế khác
+
+Mã SCR và hình minh họa mô tả thiết kế mục tiêu. Một cửa sổ WPF hiện gộp thao tác chọn TXT, cấu hình tìm kiếm, điều khiển và trạng thái phiên.
 
 Hình SCR minh họa bố cục mục tiêu. Các chức năng, trạng thái và quyền được xác định bằng đặc tả bên dưới và SRS §1.4. [Tệp thiết kế giao diện Figma](https://www.figma.com/design/swUcYW7eEZAldoN32k2zPw).
 
@@ -353,7 +386,7 @@ Bộ cài offline cần đủ phụ thuộc, mô hình OCR và manifest phiên b
 
 #### 5.1. Ma trận yêu cầu chức năng
 
-Mã UC, BR, AC và TC theo SRS. Tất cả TC bên dưới ở trạng thái **Chưa chạy**.
+Mã UC, BR, AC và TC theo SRS. Ma trận mô tả kế hoạch kiểm chứng; xem [Báo cáo 5](../Bao%20cao%205/Report5.0_Test_Documentation.md) để đối chiếu kết quả đã ghi cho từng môi trường thử. Các phép thử TXT chỉ xác nhận hành vi trong phạm vi bản thử.
 
 | FR | UC / quy tắc | Thành phần / dữ liệu | UI | AC / TC |
 | --- | --- | --- | --- | --- |
@@ -428,6 +461,8 @@ Mã UC, BR, AC và TC theo SRS. Tất cả TC bên dưới ở trạng thái **C
 
 ## 6. Thiết kế bổ sung
 
+Các lớp dịch vụ và màn hình ở mục này là hợp đồng mục tiêu. Việc có bảng trong DDL hoặc phép thử lược đồ chỉ xác nhận phần dữ liệu được kiểm.
+
 ### 6.1. Giao diện và hợp đồng
 
 | Màn hình | Lệnh và dữ liệu | Phản hồi khi có ngoại lệ |
@@ -468,7 +503,7 @@ sequenceDiagram
     end
 ```
 
-M03 dùng mutex có tên theo phiên desktop và hàng đợi nội bộ. Khi mutex bị bỏ dở phải kiểm tra các lần ghi chưa xác nhận trước khi phát lại. Không giữ giao dịch SQLite trong lúc chờ giao diện hoặc gọi mạng. Khi dừng khẩn, khóa phát mới, nhả đầu vào do SATW giữ rồi ghi nhận tác động còn nghi vấn.
+Thiết kế mục tiêu của M03 dùng mutex có tên theo phiên desktop và hàng đợi nội bộ. Bản thử có khóa điều phối trong một instance và thực thi TXT nền. Khi mutex bị bỏ dở phải kiểm tra các lần ghi chưa xác nhận trước khi phát lại. Không giữ giao dịch SQLite trong lúc chờ giao diện hoặc gọi mạng. Khi dừng khẩn, khóa phát mới, nhả đầu vào do SATW giữ rồi ghi nhận tác động còn nghi vấn.
 
 ### 6.3. ERD bổ sung và đề xuất nâng lược đồ
 
@@ -489,6 +524,10 @@ erDiagram
         INTEGER verified
     }
 ```
+
+![Bảng và khóa ngoại bổ sung](diagrams/Extension.svg)
+
+Trang Extension dùng mũi tên từ khóa ngoại đến bảng cha. Quan hệ run → workflow được vẽ ở trang ERD lõi. Xem [từ điển và chỉ mục](database/Dictionary.md) và [SQL đề xuất](database/upgrade-v2.sql). SQL chỉ dành cho bản sao thử nghiệm. Trình đọc hiện tại từ chối user_version khác 1.
 
 Giữ [DDL khởi tạo v1](database/schema.sql) cho bản thử hiện tại. Đoạn dưới là thiết kế nâng cấp, chưa bật trong ứng dụng. Chỉ chạy trên bản sao đã xác nhận user_version = 1. Bật FK mỗi kết nối. Nếu lỗi, rollback và giữ kho trước nâng cấp. Kiểm phiên bản trình đọc trước khi thay kho.
 
@@ -534,3 +573,17 @@ COMMIT;
 Khóa nguồn báo cáo là định danh nghiệp vụ chuẩn hóa theo chỉ tiêu, không dùng tên tệp. Tạo bản nháp và toàn bộ dòng nguồn cùng một giao dịch. Với BR-11, review_hold là dấu chờ người dùng gắn với bản ghi. Khi có dấu chờ, UI vẫn hiển thị trạng thái ghi thực tế bên cạnh lý do. Xóa dấu chờ và ghi sự kiện sau khi xác minh. UNKNOWN không chuyển thành CONFIRMED chỉ vì người dùng đóng hộp thoại.
 
 Đã kiểm DDL trên SQLite 3.55.0 trong bộ nhớ, không có lỗi toàn vẹn hay FK. Hai nguồn khác nhau cùng tồn tại. Thử chèn trùng phiên bản, tham chiếu lượt chạy không tồn tại và lịch thiếu điều kiện đều bị từ chối. Chưa thử nâng cấp kho người dùng thật.
+
+### 6.4. Biên dữ liệu, giao dịch và ngoại lệ v2
+
+| Luồng | Dữ liệu vào và xử lý | Kết quả lưu hoặc ngoại lệ | Truy vết |
+|---|---|---|---|
+| Tiếp nhận và điền mẫu | Lấy nguồn từ tệp/chế độ nhập được cấp. Ghim phiên bản mẫu, ghi tham chiếu nguồn và SHA-256 để đối soát. Sinh tên bản làm việc từ trường đã duyệt, cấp tên riêng khi trùng. | Tệp gốc giữ nguyên. Thiếu trường bắt buộc thì chờ soát và chỉ rõ tệp/trang/vùng; tác vụ xuất dùng mẫu đã ghim. Với website/email, phiên hết hạn thì chuyển chờ đăng nhập của người dùng. | FR-22/23/34 · TC-31/32/43 |
+| Tổng hợp cá nhân | Input gồm kỳ, phạm vi, đơn vị, chỉ tiêu và khóa nguồn. Khử trùng theo khóa, tách đơn vị, chuyển xung đột giá trị sang soát. | Commit bản nháp và danh sách bản ghi đóng góp cùng nhau. Chọn số tồn ở cuối kỳ, tính tỷ lệ từ tổng tử/mẫu, hiển thị chưa tính khi mẫu 0. | FR-24 · TC-33 |
+| Kho kiến thức | Chuẩn hóa câu hỏi để tìm, giữ đáp án theo nội dung, nguồn, phiên bản và trạng thái xác minh. | Hai nguồn đối nghịch được truy ra đồng thời. Chọn một nguồn để xác minh tạo mốc mới, bảo toàn bản cũ và căn cứ. | FR-25 · TC-34 |
+| Dịch vụ và kế hoạch AI | M08 kiểm máy, chế độ, nhà cung cấp, quyền loại dữ liệu và ngân sách trước khi gửi. Web AI thủ công dùng phiên do người dùng mở. M09 nhận kế hoạch và kiểm bước, quyền, phụ thuộc, chế độ trước khi lưu/chạy. | Phí chưa rõ hoặc hạn mức 0 trong chế độ miễn phí thì dừng. Chuyển dịch vụ là quyết định có kiểm quyền mới. Kế hoạch offline nêu chính xác bước còn cần mạng. Nội dung đầu vào chỉ là dữ liệu, quyền luôn lấy từ cấu hình người dùng. | FR-26–28; BR-12 · TC-35–37 |
+| Trợ lý học tập | Chọn AI First, AI Verify hoặc Knowledge Only. Tách lựa chọn trả lời với việc điền/nộp. M03 kiểm lại câu hỏi, trạng thái đã điền và đích trước bước tác động. | Suggest hiển thị gợi ý, Manual chờ người nộp. Auto chờ nếu nền tảng không cho phép, thiếu quyền nộp, còn xung đột hoặc lần nộp trước chưa rõ. Đối chiếu theo nội dung đáp án khi thứ tự thay đổi. | FR-29/30 · TC-38/39 |
+| Lịch và tác vụ nền | Hạn việc độc lập với lịch kích hoạt. Dùng mã lần kích hoạt có tính lặp an toàn. Chờ tệp ổn định trước xử lý; bộ điều phối cấp quyền desktop sau kiểm máy và cửa sổ. | Một lần kích hoạt chỉ tạo một phiên. Khóa máy hoặc desktop bận thì tác vụ UI chờ. Tác vụ chỉ xử lý tệp đủ quyền có thể tiếp tục nền. | FR-31/32; BR-13 · TC-40/41 |
+| Hồ sơ và sao lưu | Dùng vùng dữ liệu cục bộ của hồ sơ Windows. Sao lưu bao gồm ảnh chụp kho nhất quán, tệp được phép và manifest phiên bản/băm. | Kiểm tính toàn vẹn/khóa ngoại và đối chiếu toàn bộ tệp ở vùng tạm. Gói lỗi giữ kho đang dùng. Kho cũ để quay lại khi khôi phục gói hợp lệ thất bại. | FR-21/33; NFR-15 · TC-30/42 |
+
+Kiểm chứng bổ sung NFR-12 cần kiểm manifest và chạy OCR bằng CPU ở chế độ offline. NFR-13 cần đối chiếu tên tiếng Việt, ngày, số và mã có số 0 đầu qua nguồn, UI và tệp xuất. NFR-14 cần thay nhà cung cấp mẫu, kiểm các quyền độc lập và dò khóa trong nhật ký. NFR-15 cần rà gói quy trình/sao lưu bằng dữ liệu giả và thử phục hồi vào kho thử.

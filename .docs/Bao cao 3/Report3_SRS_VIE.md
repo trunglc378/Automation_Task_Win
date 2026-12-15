@@ -19,7 +19,23 @@ Người dùng Windows hiện hành có thể vừa thiết kế vừa vận hà
 | UC-07 | Luyện tập | Nhận câu hỏi được phép sử dụng, đối chiếu đáp án, dừng nếu không xác định được. |
 | UC-08 | Lập lịch | Khi đến giờ, chỉ chạy tác vụ có đủ điều kiện. Việc cần giao diện chờ nếu máy khóa. |
 
-Các hình gốc dưới đây mô tả UC-01 đến UC-04. Sơ đồ bổ sung thể hiện các luồng tích hợp dùng chung bộ thực thi.
+Các hình gốc dưới đây mô tả UC-01 đến UC-04 trong phạm vi ban đầu. Bảng tác nhân và sơ đồ Mermaid v2 áp dụng cho phạm vi hợp nhất, kể cả UC-05 đến UC-08. Chính sách tại yêu cầu hợp nhất v2 được dùng khi sơ đồ gốc còn mô tả phạm vi cũ.
+
+```mermaid
+flowchart TD
+    U["Người dùng Windows"] --> T{"Chọn công việc"}
+    T --> W["Quy trình và tài liệu (UC-01, UC-02)"]
+    T --> P["Văn bản cá nhân và báo cáo (UC-05, UC-06)"]
+    T --> L["Luyện tập và lịch (UC-07, UC-08)"]
+    T --> A["AI trực tuyến tùy chọn (UC-04)"]
+    A --> Q{"Đủ quyền và ngân sách?"}
+    Q -->|Có| B["Bộ thực thi chung"]
+    Q -->|Chưa| H["Dừng hoặc chuyển thao tác thủ công"]
+    W --> B
+    P --> B
+    L --> B
+    B -->|Tác động chưa rõ| R["Chờ đối chiếu (UC-03)"]
+```
 
 ![Hình 3. Sơ đồ Use Case — Trợ lý tự động hóa máy tính (SATW)](diagrams/use-case.svg)
 
@@ -322,6 +338,30 @@ Mỗi hàng quy định điều kiện cần kiểm tra. Liên kết UC của FR
 | FR-32 | M03, M12 | UC-01, UC-08 | Chỉ một tác vụ điều khiển desktop tại một thời điểm. | TC-41. Xếp hai lịch trùng nhau. Tác vụ sau chờ và không giành chuột. |
 | FR-33 | M12 | UC-05, UC-08 | Sao lưu, kiểm tra toàn vẹn và phục hồi dữ liệu cá nhân. | TC-42. Từ chối gói lỗi, giữ nguyên dữ liệu hiện hành. Thử phục hồi gói hợp lệ vào kho thử. |
 | FR-34 | M04, M05 | UC-05 | Hỗ trợ email và website được phép qua bộ kết nối hoặc giao diện. | TC-43. Người dùng tự đăng nhập, tải một tệp mẫu. Khi phiên hết hạn, chuyển sang chờ người dùng. |
+
+### 3.11. Ngoại lệ tích hợp v2
+
+| Luồng | Ngoại lệ | Kết quả cần quan sát |
+| --- | --- | --- |
+| UC-05, FR-22–FR-23 | Tệp trùng tên hoặc thiếu hạn | Giữ hai bản gốc, phân biệt bản làm việc và chờ xác nhận trước khi tạo nhắc việc. |
+| UC-06, FR-24 | Trùng dữ liệu, sai kỳ hoặc mẫu số bằng 0 | Giữ dấu vết nguồn, tách dòng cần kiểm, hiện tỷ lệ chưa tính được nếu mẫu số bằng 0. |
+| UC-04/07, FR-25–FR-30 | Nguồn mâu thuẫn, thiếu quyền, hết hạn mức hoặc chưa rõ kết quả nộp | Chờ xác minh hoặc chuyển thủ công. Không tự trả phí hay tự nộp lại. |
+| UC-08, FR-31–FR-32 | Máy khóa hoặc desktop đã có tác vụ | Việc cần giao diện chờ. Công việc xử lý tệp đủ điều kiện có thể chạy nền. |
+| FR-33–FR-34 | Bản sao lưu lỗi hoặc phiên website/email hết hạn | Giữ kho hiện tại hoặc chờ người dùng đăng nhập lại. Đối chiếu trước khi lặp thao tác chưa rõ kết quả. |
+
+### 3.12. Vận hành bản thử TXT hiện có
+
+Bản thử WPF **Kiểm tra văn bản** đọc TXT UTF-8 và tạo kết quả riêng cho từng tệp. OCR, ghi/phát thao tác Windows, kho kiến thức, lịch và AI thuộc các phần cần kiểm chứng riêng của v2.
+
+1. Trên Windows x64, kiểm quyền đọc tệp mẫu và quyền tạo thư mục kết quả. Từ gốc dự án mở PowerShell 7 và chạy `.\build.ps1 -Test` nếu cần dựng `bin\Automation.exe`. Script dùng trình biên dịch .NET Framework x64.
+2. Mở `.\bin\Automation.exe`. Bấm **Chọn tệp TXT…**, chọn hai tệp giả UTF-8, mỗi tệp tối đa 16 MiB. Nhập cụm từ có trong một tệp, hoặc để trống để kiểm tra văn bản có nội dung. Tệp `.satw` lưu điều kiện tìm. Sau khi mở cấu hình, kiểm lại danh sách tệp hiện tại.
+3. Bấm **Chạy và lưu…** và chọn tên thư mục kết quả mới. Trong lượt hiện tại có thể dùng **Tạm dừng**, **Tiếp tục** hoặc **Dừng**. Nếu tên đã tồn tại, chọn tên mới.
+4. Kiểm `00001.txt`, `00002.txt` theo tên tệp gốc và trạng thái **Đạt** hoặc **Không đạt**. Giữ đầu ra và `progress.sqlite` để đối chiếu.
+5. Nếu sai UTF-8, sửa mã hóa trên bản sao. Nếu lỗi quyền, kiểm quyền trên tệp và thư mục thử. Nếu ứng dụng yêu cầu đối chiếu trước khi chạy lại, kiểm các tệp đầu ra với danh sách nguồn rồi chỉ chạy lại phần cần xử lý trong thư mục mới. Khôi phục qua giao diện sau khi thoát ứng dụng cần kiểm chứng riêng.
+
+Chỉ chọn tệp trên ổ cục bộ hoặc ổ tháo rời, tránh đường dẫn mạng và thư mục liên kết. Lưu cấu hình vào tệp .satw riêng. **Đã ghi** đếm kết quả được lưu, kể cả tệp có nhãn **Không đạt**. Khi hiện **Cần đối chiếu**, không thể tiếp tục. Chọn **Dừng**, kiểm tra đầu ra và chỉ tạo lượt mới cho những tệp xác minh chưa ghi. Nút **Dừng** không hoàn tác tệp đã lưu. Bản thử chỉ cho phép tác động ghi ở bước cuối mỗi bản ghi.
+
+Hướng dẫn dựa trên `build.ps1`, `src/Bootstrap/App.xaml.cs`, `src/Presentation/Views/WorkflowsView.xaml` và `src/Infrastructure/TextBatchAdapter.cs`. Các bước đã được đối chiếu với mã nguồn.
 
 ## 4. Chất lượng và kiểm chứng
 
