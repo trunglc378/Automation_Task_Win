@@ -62,3 +62,46 @@ Lược đồ mới trong [Báo cáo 4](.docs/Bao%20cao%204/Report4_SDS_VIE.md) 
   - Nâng cấp `src/Presentation/Views/WorkflowsView.xaml` (6 tab) và `src/Bootstrap/App.xaml.cs`: nối Global Hook vào `SCR-02`, thêm tab `SCR-07/08 · Tài liệu & Báo cáo`, khung duyệt kế hoạch AI trên `SCR-06`, Lịch cá nhân + `DispatcherTimer` 30s trên `SCR-11/12`.
   - Sửa triệt để phát hiện từ Rà soát độc lập: bắt buộc HTTPS trừ loopback & timeout async thực trên `OnlineAiHttpClient`, giữ delegate `readonly` + finalizer trên `WindowsGlobalInputHook`, lưu `SATW-Setup.iss` dạng UTF-8 BOM.
 - **Lệnh kiểm tra**: `.\tools\package-offline.ps1` (gồm `.\build.ps1 -Test`) → **136/136 PASS** (0 lỗi, 0 cảnh báo), đóng gói offline thành công tại `dist\SATW-2.0-win-x64`.
+
+## 16/12/2026 · SCR-02 · FR-02, FR-04–07, FR-09, FR-13
+
+Ghi đích riêng cho từng bước Word/Chrome, kiểm handle/PID và dấu tiêu đề, tọa độ tương đối kèm kích thước và DPI. Thêm số lượt 1–999, dừng phát Ctrl+Shift+F11, xem trước bước, cuộn dọc, kéo chọn, tổ hợp phím và chặn dán clipboard cũ. Không tự chuyển đổi bản ghi cũ thiếu thông tin. Xem [hướng dẫn và giới hạn](.docs/REPLAY_GUIDE.md).
+
+PowerShell 7 chạy `.\build.ps1 -OutputDir bin/Replay -Test` đạt 151 phép kiểm. DLL ở bin gốc bị khóa. Chưa nghiệm thu thao tác thật trên Word/Chrome, chưa xác minh URL/DOM hoặc nguyên nhân riêng của VTVgo.
+
+## 16/12/2026 · SCR-02 · Quản lý bước
+
+- Bổ sung xem chi tiết, ghép chuỗi gõ khi người dùng bật hiển thị, thêm, sửa, xóa và di chuyển bước. Phân biệt văn bản nguyên văn với lệnh phím. Giữ mã đích hoặc gắn lại theo lựa chọn.
+- Ghi và phát Ctrl + nhấp, nhấp giữa. Sửa giải mã dấu gạch ngược trong tệp .satw, thay tệp khi lưu và kiểm tra phiên bản trước khi sửa.
+- 175 kiểm tra đạt bằng build.ps1 -OutputDir bin/Replay -Test. Bản bin mặc định bị khóa Automation.Core.dll. Chưa xác minh luồng Chrome thực tế hoặc nguyên nhân mở VTVgo.
+
+## 16/12/2026 · Khởi chạy lại quy trình
+
+- Thêm kiểm tra tiêu đề ban đầu, gợi ý bước khớp và nút chạy từ bước chọn. Không tự bỏ qua bước. Kiểm tra phụ thuộc Ctrl+C trước khi phát. Bản ghi mới coi độ lệch tối đa 2 pixel theo mỗi trục là nhấp.
+- Đã kiểm tra logic chọn điểm bắt đầu trên dữ liệu cục bộ ở chế độ chỉ đọc. Không gửi thao tác tới Chrome. Môi trường kiểm tra không truy cập được tiến trình trình duyệt bên ngoài để thử phát hoàn chỉnh.
+
+## 16/12/2026 · Phục hồi tiêu điểm và tab Chrome
+
+- Bổ sung chờ phục hồi có giới hạn, nhận diện cửa sổ Chrome cùng tiến trình và chọn tab qua UI Automation. Tạm dừng khi chưa xác minh được đích. Cho phép tiếp tục, thử lại, bỏ qua có xác nhận hoặc dừng. Không tự phát lại thao tác có thể đã gửi.
+- Thêm bước mở liên kết theo tên qua cây trợ năng. Không can thiệp bản ghi ngoài dự án. Chưa có truy cập DOM trực tiếp hay xác minh URL.
+- bin/Recovery và bin/Replay đạt 192 kiểm tra mỗi bản. bin/Automation.Core.dll đang bị khóa (CS0016). Chưa kiểm thử thực tế chuỗi 66 bước trên Chrome.
+
+## 16/12/2026 · SCR-02 · Ghi linh hoạt
+
+Bản mới bin/Flexible/Automation.exe. Đã thêm chọn phạm vi, duyệt từng cửa sổ trong phiên, định danh theo tên tiến trình và số thứ tự, lớp con trỏ đen viền trắng X/Y. Người dùng chốt chỉ ghi thao tác, không video. 200 kiểm tra đạt gồm tạo cửa sổ lớp hiển thị không kích hoạt và kiểm tra quyền phiên. Chưa thử trọn luồng tương tác thật, nhiều màn hình và DPI. Tiếp tục từ .docs/CONTINUE_SATW.md.
+
+## 16/12/2026 · Chrome · Bản Tabs
+
+Đã kiểm tra chỉ đọc bản ghi 241 bước. Kế hoạch phát nhận diện các cặp 1–2, 17–18, 26–27 thành Ctrl+T và Ctrl+L. Bổ sung chọn tab theo đích, Ctrl+W tường minh, xác nhận thay đổi tiêu đề theo đoạn trong lượt, tìm cửa sổ khi cần. 206 kiểm tra đạt. Chưa phát trực tiếp trên Chrome. Bản mới bin/Tabs/Automation.exe.
+
+## 16/12/2026 · Desktop · Bước 34–35
+
+Xác minh chỉ đọc bản ghi 241 bước. Đích là Program Manager. Kích thước thực tế và bản ghi 3840×1507 DPI 96. Gốc (-1920,0). Điểm 34 (639,448) và 35 (647,433) đều nằm trong vùng SATW. Bổ sung thu nhỏ SATW, kiểm tra lại trước khi gửi chuột, phân biệt vật cản với đổi kích thước/DPI, ẩn con trỏ phụ khi tạm dừng. bin/Desktop/Automation.exe đạt 212 kiểm tra. Chưa chạy thật quy trình 241 bước.
+
+## 16/12/2026 · Desktop 2 · Bước 34
+
+Đã quan sát SATW và cửa sổ Chromium lần lượt che điểm (639,448) tại hai lần kiểm tra. Thu nhỏ SATW trước khi chờ lấy tiêu điểm cho Progman. Bổ sung nút Hiện Desktop chỉ khi bước chuột chưa gửi và xác minh đúng đích. Bản bin/Desktop2/Automation.exe đạt 214 kiểm tra. Đã xác minh shell và tọa độ ở chế độ chỉ đọc, chưa phát thật.
+
+## 16/12/2026 · Desktop 2.1
+
+Đã xác minh cửa sổ đang mở mang tiêu đề cũ. Tạo Chay-SATW.cmd trỏ bin/Desktop2/Automation.exe. Đã biên dịch lại cả bin/Automation.exe. Bổ sung kiểm tra điểm không phát thao tác, giữ nguyên lý do khi dừng từ hộp thoại. 217 kiểm tra đạt ở bin/Desktop2. Chưa phát thật 241 bước.

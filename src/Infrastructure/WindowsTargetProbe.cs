@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -145,7 +145,9 @@ namespace Automation.Infrastructure
             if (target == null || target.Handle == IntPtr.Zero)
                 return Task.FromResult(false);
 
-            bool ok = IsWindow(target.Handle) && GetForegroundWindow() == target.Handle;
+            uint pid;
+            bool ok = IsWindow(target.Handle) && GetForegroundWindow() == target.Handle &&
+                GetWindowThreadProcessId(target.Handle,out pid)!=0 && pid==(uint)target.ProcessId;
             return Task.FromResult(ok);
         }
     }
@@ -244,10 +246,83 @@ namespace Automation.Infrastructure
             return true;
         }
 
-        public void SendSpecialKey(byte vk)
+        static INPUT Key(ushort key,bool up)
         {
-            keybd_event(vk, 0, 0, UIntPtr.Zero);
-            keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            return new INPUT { type=INPUT_KEYBOARD, U=new InputUnion {
+                ki=new KEYBDINPUT { wVk=key, dwFlags=up?KEYEVENTF_KEYUP:0 } } };
+        }
+
+        public void SendSpecialKey(byte vk) { SendKeysChecked(new[]{Key(vk,false),Key(vk,true)}); }
+        static void SendKeysChecked(INPUT[] inputs)
+        {
+            if(SendInput((uint)inputs.Length,inputs,Marshal.SizeOf(typeof(INPUT)))!=inputs.Length)
+                throw new InvalidOperationException("Windows từ chối gửi phím.");
+        }
+        public void Shortcut(string command)
+        {
+            bool shift=command=="Ctrl+Shift+Tab";
+            ushort key=command.EndsWith("+Tab",StringComparison.Ordinal)?(ushort)9:(ushort)command[command.Length-1];
+            if(WindowsGlobalInputHook.Shortcut(key,shift)!=command)
+                throw new InvalidOperationException("Tổ hợp phím chưa được hỗ trợ.");
+            var keys=new List<INPUT>{Key(17,false)};
+            if(shift) keys.Add(Key(16,false));
+            keys.Add(Key(key,false)); keys.Add(Key(key,true));
+            if(shift) keys.Add(Key(16,true));
+            keys.Add(Key(17,true));
+            SendKeysChecked(keys.ToArray());
+        }
+
+        public async Task PointerAsync(MacroWindow target,string value,string stamp,Action markSent,CancellationToken token)
+        {
+            var parts=value.Split(':');
+            int x,y;
+            target.ScreenPoint(parts[1],out x,out y);
+            if(!target.Focused() || !SetCursorPos(x,y)) throw new InvalidOperationException("Không đặt được con trỏ.");
+            token.ThrowIfCancellationRequested();
+            if(!target.Focused() || target.CurrentStamp()!=stamp || MacroWindow.RootAt(x,y)!=target.Handle)
+                throw new InvalidOperationException("Cửa sổ tại con trỏ đã thay đổi.");
+            int endX=0,endY=0;
+            if(parts[0]=="Drag") target.ScreenPoint(parts[2],out endX,out endY);
+            token.ThrowIfCancellationRequested();
+            markSent();
+            if(parts[0]=="Wheel")
+            {
+                int delta=Int16.Parse(parts[2],System.Globalization.CultureInfo.InvariantCulture);
+                mouse_event(0x0800,0,0,unchecked((uint)delta),UIntPtr.Zero);
+                return;
+            }
+            if(parts[0]=="MiddleClick")
+            {
+                mouse_event(0x0020,0,0,0,UIntPtr.Zero);
+                mouse_event(0x0040,0,0,0,UIntPtr.Zero);
+                return;
+            }
+            if(parts[0]=="CtrlClick")
+            {
+                keybd_event(0x11,0,0,UIntPtr.Zero);
+                try
+                {
+                    if(!target.Focused() || MacroWindow.RootAt(x,y)!=target.Handle || !ClickAt(x,y))
+                        throw new InvalidOperationException("Không thực hiện được Ctrl + nhấp chuột.");
+                }
+                finally { keybd_event(0x11,0,KEYEVENTF_KEYUP,UIntPtr.Zero); }
+                return;
+            }
+            if(parts[0]=="Click") { if(!ClickAt(x,y)) throw new InvalidOperationException("Không nhấn được chuột."); return; }
+            if(parts[0]!="Drag") throw new InvalidOperationException("Thao tác chuột không hợp lệ.");
+
+            mouse_event(MOUSEEVENTF_LEFTDOWN,0,0,0,UIntPtr.Zero);
+            try
+            {
+                for(int j=1;j<=16;j++)
+                {
+                    await Task.Delay(12,token);
+                    int nx=x+(endX-x)*j/16, ny=y+(endY-y)*j/16;
+                    if(!target.Focused() || target.CurrentStamp()!=stamp || MacroWindow.RootAt(nx,ny)!=target.Handle || !SetCursorPos(nx,ny))
+                        throw new InvalidOperationException("Mất đích khi kéo chọn.");
+                }
+            }
+            finally { mouse_event(MOUSEEVENTF_LEFTUP,0,0,0,UIntPtr.Zero); }
         }
 
         public uint SendUnicodeText(string text)

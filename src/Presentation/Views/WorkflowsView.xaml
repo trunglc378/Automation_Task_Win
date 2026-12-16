@@ -1,5 +1,5 @@
 ﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Trợ lý tự động hóa máy tính" Width="960" Height="680" MinWidth="740" MinHeight="560" Background="#F2F5FA" FontFamily="Segoe UI" FontSize="14" Foreground="#17304A" WindowStartupLocation="CenterScreen">
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Trợ lý tự động hóa máy tính · Desktop 2.1" Width="960" Height="680" MinWidth="740" MinHeight="560" Background="#F2F5FA" FontFamily="Segoe UI" FontSize="14" Foreground="#17304A" WindowStartupLocation="CenterScreen">
  <Window.Resources>
   <Style TargetType="Button"><Setter Property="Padding" Value="14,7"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="Background" Value="White"/><Setter Property="BorderBrush" Value="#CAD6DF"/></Style>
   <Style TargetType="TextBox"><Setter Property="Padding" Value="8"/><Setter Property="BorderBrush" Value="#CAD6DF"/></Style>
@@ -37,19 +37,58 @@
    <DockPanel Margin="18">
     <StackPanel DockPanel.Dock="Top">
      <TextBlock Foreground="#006D67" FontWeight="Bold" Text="DANH MỤC QUY TRÌNH    /    GHI THAO TÁC"/>
-     <TextBlock Margin="0,6" FontWeight="SemiBold" FontSize="24" Text="Quy trình &amp; Ghi cửa sổ đích"/>
-     <TextBlock Text="Chỉ ghi thao tác trên cửa sổ đích được chỉ định rõ; mật khẩu và trường nhạy cảm không bao giờ được lưu." TextWrapping="Wrap"/>
-     <TextBlock Text="Tên cửa sổ đích cần ghi" Margin="0,14,0,4"/>
-     <TextBox x:Name="RecordTarget" MaxLength="256"/>
+     <TextBlock Margin="0,6" FontWeight="SemiBold" FontSize="24" Text="Ghi và chạy quy trình nhiều cửa sổ"/>
+     <TextBlock Text="Không gõ thông tin nhạy cảm khi ghi. Dừng ghi khẩn bằng Ctrl+Shift+F12. Dừng phát bằng Ctrl+Shift+F11." TextWrapping="Wrap"/>
+     <WrapPanel Margin="0,8,0,5">
+      <ComboBox x:Name="CaptureScope" Width="205" SelectedIndex="0" Padding="4">
+       <ComboBoxItem Content="Linh hoạt · toàn màn hình"/>
+       <ComboBoxItem Content="Một cửa sổ"/>
+       <ComboBoxItem Content="Nhiều cửa sổ"/>
+      </ComboBox>
+      <CheckBox x:Name="ShowPointer" Content="Con trỏ đen và tọa độ" IsChecked="True" VerticalAlignment="Center" Margin="12,0,0,0"/>
+     </WrapPanel>
+     <DockPanel>
+      <TextBox DockPanel.Dock="Right" x:Name="RecoverySeconds" Width="44" Text="10" MaxLength="2" ToolTip="Tổng thời gian chờ phục hồi mỗi bước (1–60 giây)"/>
+      <TextBlock DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center" Text="Chờ (giây)"/>
+      <TextBox DockPanel.Dock="Right" x:Name="RecoveryAttempts" Width="40" Text="3" MaxLength="1" ToolTip="Số lần thử phục hồi cửa sổ (0–9). Không tự lặp thao tác đã gửi."/>
+      <TextBlock DockPanel.Dock="Right" Margin="10,0,4,0" VerticalAlignment="Center" Text="Thử lại"/>
+      <TextBox DockPanel.Dock="Right" x:Name="RepeatCount" Width="54" Text="1" MaxLength="3" VerticalContentAlignment="Center"/>
+      <TextBlock DockPanel.Dock="Right" Margin="14,0,8,0" VerticalAlignment="Center" Text="Số lượt (1–999)"/>
+      <TextBox x:Name="RecordTarget" MaxLength="256" IsEnabled="False" ToolTip="Chọn một hoặc nhiều cửa sổ để nhập tên, ví dụ Word; Chrome"/>
+     </DockPanel>
      <WrapPanel Margin="0,12,0,10">
       <Button x:Name="RecordToggle" Content="Bắt đầu ghi" Background="#006D67" Foreground="White"/>
-      <Button x:Name="ReplayWorkflowButton" Content="Chạy lại quy trình chọn" Background="#17304A" Foreground="White"/>
+      <Button x:Name="ReplayWorkflowButton" Content="Chạy từ đầu" ToolTip="Chạy lại quy trình đã chọn từ bước đầu tiên" Background="#17304A" Foreground="White"/>
+      <Button x:Name="ReplayFromStep" Content="Chạy từ bước chọn" ToolTip="Chạy từ bước đang chọn đến hết, theo số lượt đã nhập" IsEnabled="False"/>
+      <Button x:Name="StopReplay" Content="Dừng phát" IsEnabled="False" Foreground="#AB3030"/>
       <Button x:Name="DeleteWorkflowButton" Content="Xóa quy trình chọn" Foreground="#AB3030"/>
      </WrapPanel>
-     <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" Margin="0,0,0,12" Text="Chưa ghi. Nhập tên cửa sổ đích để bắt đầu ghi hoặc chọn quy trình từ danh mục."/>
-     <TextBlock FontWeight="SemiBold" Margin="0,0,0,6" Text="Danh mục quy trình cục bộ"/>
+     <TextBlock x:Name="RecordStatus" TextWrapping="Wrap" Margin="0,0,0,12" Text="Bấm Bắt đầu ghi, chuyển sang cửa sổ cần dùng và xác nhận trước khi thao tác. Không quay video."/>
+
     </StackPanel>
-    <ListBox x:Name="CatalogList" BorderBrush="#CAD6DF" Padding="8" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="32*"/><ColumnDefinition Width="68*"/></Grid.ColumnDefinitions>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <TextBlock FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Text="Danh mục quy trình cục bộ"/>
+     <WrapPanel Grid.Column="1" Margin="12,0,0,6" x:Name="StepTools">
+      <Button x:Name="StepAdd" Content="+ Thêm" Padding="9,4" Background="#006D67" Foreground="White" ToolTip="Chèn sau bước chọn hoặc thêm cuối danh sách"/>
+      <Button x:Name="StepEdit" Content="Sửa" Padding="9,4"/>
+      <Button x:Name="StepDelete" Content="Xóa bước" Padding="9,4" Foreground="#AB3030"/>
+      <Button x:Name="CheckPoint" Content="Kiểm tra điểm" Padding="7,4" ToolTip="Kiểm tra điểm nhấp trên màn hình nền, không gửi chuột hoặc phím"/>
+      <Button x:Name="StepUp" Content="↑" Padding="9,4" ToolTip="Chuyển lên"/>
+      <Button x:Name="StepDown" Content="↓" Padding="9,4" ToolTip="Chuyển xuống"/>
+      <CheckBox x:Name="ShowTyped" VerticalAlignment="Center" Content="Hiện chữ đã gõ"/>
+     </WrapPanel>
+     <ListBox Grid.Row="1" x:Name="CatalogList" BorderBrush="#CAD6DF" Padding="4" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+     <DockPanel Grid.Row="1" Grid.Column="1" Margin="12,0,0,0">
+      <TextBox x:Name="TypedRun" DockPanel.Dock="Bottom" IsReadOnly="True" Visibility="Collapsed" Margin="0,6,0,0" Background="#EEF8F7" TextWrapping="Wrap" MaxHeight="72" VerticalScrollBarVisibility="Auto"/>
+     <ListBox x:Name="StepPreview" BorderBrush="#CAD6DF" Padding="4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+      <ListBox.ItemTemplate><DataTemplate>
+       <TextBlock Text="{Binding}" TextWrapping="Wrap" Padding="3,4"/>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+     </DockPanel>
+    </Grid>
    </DockPanel>
   </TabItem>
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,7 +22,17 @@ class Checks
         string dir=Path.Combine(Path.GetTempPath(),"satw-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try {
+            var badgeType=typeof(Desktop).Assembly.GetType("Automation.Bootstrap.CursorBadge",true);
+            var badge=(System.Windows.Window)Activator.CreateInstance(badgeType,new object[]{true,true});
+            var handle=new System.Windows.Interop.WindowInteropHelper(badge).EnsureHandle();
+            Check(handle!=IntPtr.Zero && !badge.ShowActivated && !badge.IsHitTestVisible && !badge.Focusable && badge.Topmost,
+                  "pointer overlay initializes without activation or WPF hit testing");
+            badge.Close();
             var view=new Desktop().View;
+            Check(view.FindName("RepeatCount")!=null && view.FindName("StopReplay")!=null &&
+                  view.FindName("StepPreview")!=null, "macro controls and preview loaded");
+            foreach(var control in new[]{"StepAdd","StepEdit","StepDelete","StepUp","StepDown","ShowTyped","ReplayFromStep","RecoveryAttempts","RecoverySeconds","CaptureScope","ShowPointer","CheckPoint"})
+                Check(view.FindName(control)!=null,"step editor "+control);
             Check(view.FindName("Start")!=null && view.FindName("Items")!=null,"WPF resource and bindings");
             Check(view.FindName("MainTabs")!=null && view.FindName("OnlineToggle")!=null && view.FindName("KnowledgeSearch")!=null && view.FindName("BackupButton")!=null,"WPF new tabs and controls");
             view.Close();
@@ -134,6 +144,7 @@ class Checks
         await CheckNonFinalWrite(store, adapter.CreateSpec("non-final"));
         await DocumentChecks.Run();
         await InterruptionChecks.Run(dir);
+        MacroChecks.Run(Check);
         P1Checks.Run(dir, Check);
         P2Checks.Run(dir, Check);
         P3Checks.Run(Check);

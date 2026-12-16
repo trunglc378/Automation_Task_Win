@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -19,7 +19,7 @@ using Automation.Infrastructure;
 
 namespace Automation.Bootstrap
 {
-    public sealed class Desktop
+    public sealed partial class Desktop
     {
         readonly Window view;
         readonly string dataDirectory;
@@ -135,7 +135,8 @@ namespace Automation.Bootstrap
 
             view.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
-                e.Cancel = busy;
+                if (replayStop != null) replayStop.Cancel();
+                e.Cancel = busy || replayStop != null;
                 if (busy) Status("Hãy dừng lượt chạy trước khi đóng.");
             };
             view.Closed += delegate
@@ -145,6 +146,7 @@ namespace Automation.Bootstrap
                     schedulerTimer.Stop();
                     schedulerTimer = null;
                 }
+                EndCapture();
                 try { globalHook.Dispose(); }
                 catch (Exception) { }
                 if (workflowRecorder.IsRecording) workflowRecorder.Stop();
@@ -178,6 +180,8 @@ namespace Automation.Bootstrap
             globalHook.EmergencyStopRequested += OnGlobalEmergencyStopRequested;
             globalHook.LastCapturedKeyRevoked += delegate { workflowRecorder.RemoveLastNonSensitiveAction(); };
 
+            Get<ComboBox>("CaptureScope").SelectionChanged+=delegate { ScopeChanged(); };
+            BindStepEditor();
             RefreshCatalogList();
             Btn("RecordToggle").Click += delegate
             {
@@ -186,6 +190,9 @@ namespace Automation.Bootstrap
                     if (!workflowRecorder.IsRecording)
                     {
                         string target = (Get<TextBox>("RecordTarget").Text ?? "").Trim();
+                        int mode=Get<ComboBox>("CaptureScope").SelectedIndex;
+                        if(mode==0) target="Linh hoạt";
+                        if(mode==1 && target.Contains(";")) throw new ArgumentException("Chỉ nhập một cửa sổ.");
                         if (String.IsNullOrWhiteSpace(target))
                         {
                             Get<TextBlock>("RecordStatus").Text = "Nhập tên cửa sổ đích trước khi bắt đầu ghi.";
@@ -196,10 +203,14 @@ namespace Automation.Bootstrap
                             Get<TextBlock>("RecordStatus").Text = "Không thể ghi vì tác vụ khác đang giữ quyền điều khiển máy tính.";
                             return;
                         }
-                        workflowRecorder.Start(target);
-                        globalHook.Start(target);
+                        BeginCapture(target,mode);
+                        Get<WrapPanel>("StepTools").IsEnabled=false;
+                        Btn("ReplayFromStep").IsEnabled=Btn("ReplayWorkflowButton").IsEnabled=false;
+                        lastRecordedAt=0;
+
+                        Get<TextBox>("RecordTarget").IsEnabled=false;
                         Btn("RecordToggle").Content = "Dừng ghi & Lưu";
-                        Get<TextBlock>("RecordStatus").Text = "Đang ghi cửa sổ đích: " + target + " (0 bước · nhấn Ctrl+Shift+F12 để dừng khẩn cấp; không lưu mật khẩu/trường nhạy cảm).";
+                        Get<TextBlock>("RecordStatus").Text = "Đang ghi cửa sổ đích: " + target + " (0 bước · nhấn Ctrl+Shift+F12 để dừng khẩn cấp; tránh nhập dữ liệu nhạy cảm).";
                     }
                     else
                     {
@@ -217,6 +228,9 @@ namespace Automation.Bootstrap
                         };
                         workflowCatalog.Save(metadata);
                         RefreshCatalogList();
+                        EndCapture();
+                        Get<WrapPanel>("StepTools").IsEnabled=Btn("ReplayWorkflowButton").IsEnabled=true;
+                        UpdateStepButtons();
                         Btn("RecordToggle").Content = "Bắt đầu ghi";
                         Get<TextBlock>("RecordStatus").Text = "Đã lưu quy trình \"" + metadata.Name + "\" (" + metadata.Steps.Count + " bước).";
                     }
@@ -227,11 +241,19 @@ namespace Automation.Bootstrap
                     catch (Exception) { }
                     if (workflowRecorder.IsRecording) workflowRecorder.Stop();
                     ReleaseActiveLease();
+                    EndCapture();
+                    Get<WrapPanel>("StepTools").IsEnabled=Btn("ReplayWorkflowButton").IsEnabled=true;
+                    UpdateStepButtons();
                     Btn("RecordToggle").Content = "Bắt đầu ghi";
                     Get<TextBlock>("RecordStatus").Text = "Lỗi ghi/lưu quy trình (" + e.GetType().Name + "): " + e.Message;
                 }
             };
 
+            Btn("StopReplay").Click += delegate { if(replayStop!=null) replayStop.Cancel(); };
+            Btn("ReplayFromStep").Click += async delegate
+            {
+                await ReplaySelectedWorkflowAsync(Get<ListBox>("StepPreview").SelectedIndex);
+            };
             Button replayBtn = Btn("ReplayWorkflowButton");
             if (replayBtn != null)
             {
@@ -301,15 +323,12 @@ namespace Automation.Bootstrap
                 return;
             }
 
-            string targetTitle = workflowRecorder.TargetWindowTitle ?? "";
-            string capturedTitle = evt.WindowTitle ?? "";
-            string effectiveTitle = (!String.IsNullOrEmpty(targetTitle) &&
-                capturedTitle.IndexOf(targetTitle, StringComparison.OrdinalIgnoreCase) >= 0)
-                ? targetTitle
-                : capturedTitle;
-
+            long now=DateTime.UtcNow.Ticks;
+            int delay=lastRecordedAt==0?0:(int)Math.Max(0,Math.Min(30000,(now-lastRecordedAt)/TimeSpan.TicksPerMillisecond));
             RecordedActionKind kind = ParseRecordedActionKind(evt.ActionType);
-            bool captured = workflowRecorder.TryCapture(kind, effectiveTitle, evt.TargetHint ?? "", evt.Value ?? "", false);
+            bool captured=workflowRecorder.TryCapture(kind,evt.WindowTitle,evt.TargetHint,evt.Value,false,
+                "SATW2:"+delay+":"+evt.Stamp+":"+evt.TargetHint);
+            if(captured) lastRecordedAt=now;
             if (captured)
             {
                 int stepCount = CountNonSensitiveRecordedSteps();
@@ -334,6 +353,9 @@ namespace Automation.Bootstrap
 
             view.Dispatcher.BeginInvoke(new Action(delegate
             {
+                EndCapture();
+                Get<WrapPanel>("StepTools").IsEnabled=Btn("ReplayWorkflowButton").IsEnabled=true;
+                UpdateStepButtons();
                 Btn("RecordToggle").Content = "Bắt đầu ghi";
                 Get<TextBlock>("RecordStatus").Text =
                     "Đã dừng khẩn cấp (Ctrl+Shift+F12): đã dừng ghi, nhả quyền điều khiển máy tính và giải phóng phím giữ.";
@@ -351,7 +373,7 @@ namespace Automation.Bootstrap
             return count;
         }
 
-        async Task ReplaySelectedWorkflowAsync()
+        async Task ReplaySelectedWorkflowAsync(int start=0)
         {
             ListBox list = Get<ListBox>("CatalogList");
             int idx = list != null ? list.SelectedIndex : -1;
@@ -368,106 +390,7 @@ namespace Automation.Bootstrap
                 return;
             }
 
-            for (int i = 0; i < selected.Steps.Count; i++)
-            {
-                string stepVal = selected.Steps[i] != null ? (selected.Steps[i].ValueTemplate ?? "") : "";
-                if (stepVal.StartsWith("VK_", StringComparison.OrdinalIgnoreCase))
-                {
-                    Get<TextBlock>("RecordStatus").Text =
-                        "Quy trình \"" + selected.Name + "\" được ghi ở phiên bản cũ (chứa mã phím thô VK_...). Hãy bấm 'Xóa quy trình chọn' rồi ghi lại quy trình mới.";
-                    return;
-                }
-            }
-
-            string targetName = (selected.Steps[0].Target != null && !String.IsNullOrWhiteSpace(selected.Steps[0].Target.Application))
-                ? selected.Steps[0].Target.Application
-                : (Get<TextBox>("RecordTarget").Text ?? "").Trim();
-
-            if (String.IsNullOrWhiteSpace(targetName))
-            {
-                Get<TextBlock>("RecordStatus").Text = "Không xác định được tên cửa sổ đích để phát lại quy trình.";
-                return;
-            }
-
-            var probe = new WindowsTargetProbe();
-            IReadOnlyList<MatchedWindowInfo> matches = probe.FindMatchingWindows(targetName);
-            if (matches.Count == 0)
-            {
-                Get<TextBlock>("RecordStatus").Text = "Không tìm thấy cửa sổ đang mở khớp với \"" + targetName + "\". Hãy mở ứng dụng đích trước khi chạy lại.";
-                return;
-            }
-            if (matches.Count > 1)
-            {
-                Get<TextBlock>("RecordStatus").Text = "Phát hiện " + matches.Count + " cửa sổ trùng tiêu đề \"" + targetName + "\" (AmbiguousTarget). Dừng an toàn để tránh phát nhầm.";
-                return;
-            }
-
-            if (!TryAcquireLease("replay:" + selected.Id))
-            {
-                Get<TextBlock>("RecordStatus").Text = "Không thể phát lại vì tác vụ khác đang giữ quyền điều khiển máy tính.";
-                return;
-            }
-
-            Button replayBtn = Btn("ReplayWorkflowButton");
-            if (replayBtn != null) replayBtn.IsEnabled = false;
-            try
-            {
-                MatchedWindowInfo targetWindow = matches[0];
-                Get<TextBlock>("RecordStatus").Text = String.Format(
-                    "Đang phát lại \"{0}\" ({1} bước) vào cửa sổ \"{2}\"...",
-                    selected.Name, selected.Steps.Count, targetWindow.Title);
-
-                inputAdapter.SetForegroundWindow(targetWindow.Handle);
-                await Task.Delay(250);
-
-                var targetRef = new WindowRef { Handle = targetWindow.Handle, ProcessId = targetWindow.ProcessId };
-                int executed = 0;
-                for (int i = 0; i < selected.Steps.Count; i++)
-                {
-                    Step step = selected.Steps[i];
-                    if (step == null || step.Enabled == false) continue;
-
-                    bool stillFocused = await probe.IsCurrentAsync(targetRef, selected.Id, step.Key, CancellationToken.None);
-                    if (!stillFocused)
-                    {
-                        inputAdapter.ReleaseAllHeldInputs();
-                        Get<TextBlock>("RecordStatus").Text = String.Format(
-                            "Đã dừng phát lại ở bước {0}/{1} vì cửa sổ đích \"{2}\" mất tiêu điểm (focus).",
-                            i + 1, selected.Steps.Count, targetWindow.Title);
-                        return;
-                    }
-
-                    string selector = step.Target != null ? (step.Target.Selector ?? "") : "";
-                    string val = step.ValueTemplate ?? "";
-
-                    int clickX, clickY;
-                    if (TryParsePointSelector(selector, out clickX, out clickY))
-                    {
-                        inputAdapter.ClickAt(clickX, clickY);
-                    }
-                    else if (!String.IsNullOrEmpty(val))
-                    {
-                        ReplayKeyOrText(val);
-                    }
-
-                    executed++;
-                    await Task.Delay(90);
-                }
-
-                Get<TextBlock>("RecordStatus").Text = String.Format(
-                    "Đã phát lại xong quy trình \"{0}\" ({1}/{2} bước) trên cửa sổ \"{3}\".",
-                    selected.Name, executed, selected.Steps.Count, targetWindow.Title);
-            }
-            catch (Exception e)
-            {
-                inputAdapter.ReleaseAllHeldInputs();
-                Get<TextBlock>("RecordStatus").Text = "Phát lại quy trình thất bại (" + e.GetType().Name + "): " + e.Message;
-            }
-            finally
-            {
-                ReleaseActiveLease();
-                if (replayBtn != null) replayBtn.IsEnabled = true;
-            }
+            await PlayMacroAsync(selected,start);
         }
 
         void ReplayKeyOrText(string val)
@@ -500,7 +423,7 @@ namespace Automation.Bootstrap
             }
             else if (val.Length == 1)
             {
-                inputAdapter.SendUnicodeText(val);
+                if(inputAdapter.SendUnicodeText(val)!=val.Length*2) throw new InvalidOperationException("Không gửi đủ văn bản.");
             }
             else if (val.StartsWith("Key(", StringComparison.OrdinalIgnoreCase) && val.EndsWith(")") && val.Length == 6)
             {
@@ -508,22 +431,8 @@ namespace Automation.Bootstrap
             }
             else
             {
-                inputAdapter.SendUnicodeText(val);
+                if(inputAdapter.SendUnicodeText(val)!=val.Length*2) throw new InvalidOperationException("Không gửi đủ văn bản.");
             }
-        }
-
-        static bool TryParsePointSelector(string selector, out int x, out int y)
-        {
-            x = 0;
-            y = 0;
-            if (String.IsNullOrWhiteSpace(selector)) return false;
-            if (!selector.StartsWith("Point(", StringComparison.OrdinalIgnoreCase) || !selector.EndsWith(")"))
-                return false;
-            string inner = selector.Substring(6, selector.Length - 7);
-            string[] parts = inner.Split(',');
-            if (parts.Length != 2) return false;
-            return Int32.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out x) &&
-                   Int32.TryParse(parts[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out y);
         }
 
         static RecordedActionKind ParseRecordedActionKind(string actionType)

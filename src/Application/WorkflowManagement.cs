@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
@@ -38,8 +38,12 @@ namespace Automation.Application
 
             string tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllText(tempPath, content, new UTF8Encoding(false));
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tempPath, path);
+            try
+            {
+                if (File.Exists(path)) File.Replace(tempPath, path, null);
+                else File.Move(tempPath, path);
+            }
+            finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
             return workflow;
         }
 
@@ -191,7 +195,22 @@ namespace Automation.Application
 
         private static string Unescape(string s)
         {
-            return (s ?? "").Replace("\\p", "|").Replace("\\n", "\n").Replace("\\r", "\r").Replace("\\\\", "\\");
+            var result = new StringBuilder();
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] == '\\' && i + 1 < s.Length)
+                {
+                    char c = s[i + 1];
+                    if (c == 'p' || c == 'n' || c == 'r' || c == '\\')
+                    {
+                        result.Append(c == 'p' ? '|' : c == 'n' ? '\n' : c == 'r' ? '\r' : '\\');
+                        i++;
+                        continue;
+                    }
+                }
+                result.Append(s[i]);
+            }
+            return result.ToString();
         }
     }
 

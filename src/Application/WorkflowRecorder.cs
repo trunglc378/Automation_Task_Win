@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Automation.Domain;
 
@@ -19,6 +19,7 @@ namespace Automation.Application
         private readonly List<RecordedAction> actions = new List<RecordedAction>();
         private string targetWindowTitle;
         private bool isRecording;
+        private HashSet<string> approved;
 
         public bool IsRecording
         {
@@ -39,7 +40,30 @@ namespace Automation.Application
             {
                 actions.Clear();
                 targetWindowTitle = selectedWindowTitle;
+                approved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach(string name in selectedWindowTitle.Split(';'))
+                    if(!String.IsNullOrWhiteSpace(name)) approved.Add(name.Trim());
                 isRecording = true;
+            }
+        }
+
+        public void StartFlexible()
+        {
+            lock(gate)
+            {
+                actions.Clear();
+                targetWindowTitle="Linh hoạt";
+                approved=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                isRecording=true;
+            }
+        }
+
+        public void ApproveWindow(string name)
+        {
+            lock(gate)
+            {
+                if(!isRecording || String.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Không có phiên ghi.");
+                approved.Add(name);
             }
         }
 
@@ -51,12 +75,12 @@ namespace Automation.Application
             }
         }
 
-        public bool TryCapture(RecordedActionKind kind, string windowTitle, string controlName, string value, bool isPasswordControl)
+        public bool TryCapture(RecordedActionKind kind, string windowTitle, string controlName, string value, bool isPasswordControl, string replaySelector=null)
         {
             lock (gate)
             {
                 if (!isRecording) return false;
-                if (!String.Equals(windowTitle, targetWindowTitle, StringComparison.OrdinalIgnoreCase))
+                if (!approved.Contains(windowTitle))
                     return false;
 
                 bool sensitive = isPasswordControl || IsSensitiveControl(controlName);
@@ -80,7 +104,7 @@ namespace Automation.Application
                     TimestampUtc = DateTime.UtcNow,
                     Kind = kind,
                     WindowTitle = windowTitle,
-                    ControlName = controlName,
+                    ControlName = replaySelector ?? controlName,
                     Value = value,
                     IsSensitive = false
                 });
@@ -95,7 +119,7 @@ namespace Automation.Application
                 if (!isRecording || actions.Count == 0) return false;
                 for (int i = actions.Count - 1; i >= 0; i--)
                 {
-                    if (!actions[i].IsSensitive)
+                    if (!actions[i].IsSensitive && actions[i].Kind==RecordedActionKind.KeyPress)
                     {
                         actions.RemoveAt(i);
                         return true;
@@ -127,7 +151,7 @@ namespace Automation.Application
                         HasExternalEffect = false,
                         Target = new TargetSpec
                         {
-                            Application = applicationName ?? targetWindowTitle,
+                            Application = act.WindowTitle,
                             Selector = act.ControlName ?? ""
                         }
                     });

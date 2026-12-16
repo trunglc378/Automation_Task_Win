@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -11,6 +12,7 @@ namespace Automation.Infrastructure
     {
         public string ActionType { get; set; }
         public string WindowTitle { get; set; }
+        public string Stamp { get; set; }
         public string TargetHint { get; set; }
         public string Value { get; set; }
         public bool IsSensitiveField { get; set; }
@@ -200,6 +202,7 @@ namespace Automation.Infrastructure
                 if (disposed)
                     throw new ObjectDisposedException("WindowsGlobalInputHook");
 
+                if(allowed==null) allowed=MacroWindow.Resolve((targetWindowTitleFilter??"").Split(';'));
                 this.targetWindowTitleFilter = targetWindowTitleFilter;
                 if (isRunning)
                     return;
@@ -224,6 +227,7 @@ namespace Automation.Infrastructure
             {
                 UnhookUnsafe();
                 isRunning = false;
+                allowed=null; pressed=null;
             }
         }
 
@@ -240,6 +244,7 @@ namespace Automation.Infrastructure
                 if (disposed) return;
                 UnhookUnsafe();
                 isRunning = false;
+                allowed=null; pressed=null;
                 disposed = true;
             }
         }
@@ -280,35 +285,102 @@ namespace Automation.Infrastructure
             }
         }
 
+        private Dictionary<string,MacroWindow> allowed;
+        private MacroWindow pressed;
+        private string downPoint, downStamp;
+        private bool downControl, downMiddle;
+        private const int WM_MBUTTONDOWN=0x0207, WM_MBUTTONUP=0x0208;
+
+        public void StartFlexible(Dictionary<string,MacroWindow> windows)
+        {
+            if(windows==null || windows.Count!=0 || IsRunning) throw new InvalidOperationException("Phiên ghi phải bắt đầu với danh sách trống.");
+            allowed=windows;
+            pressed=null;
+            Start("");
+        }
+
+        public void StartSelected(Dictionary<string,MacroWindow> windows)
+        {
+            if(windows==null || windows.Count==0) throw new ArgumentException("Chưa chọn cửa sổ.");
+            allowed=windows;
+            pressed=null;
+            Start(String.Join(";",windows.Keys));
+        }
+
+        private MacroWindow Approved(IntPtr h)
+        {
+            if(allowed!=null)
+                foreach(var target in allowed.Values)
+                    if(target.Handle==h && target.Alive()) return target;
+            return null;
+        }
+
+        public static string PointerAction(string start,string end,bool middle,bool control)
+        {
+            if(middle) return "MiddleClick:"+start;
+            if(start!=end)
+            {
+                var a=start.Split(',');
+                var b=end.Split(',');
+                if(a.Length!=5 || b.Length!=5 || Math.Abs(Int32.Parse(a[0])-Int32.Parse(b[0]))>2
+                    || Math.Abs(Int32.Parse(a[1])-Int32.Parse(b[1]))>2
+                    || a[2]!=b[2] || a[3]!=b[3] || a[4]!=b[4])
+                    return "Drag:"+start+":"+end;
+            }
+            return (control?"CtrlClick:":"Click:")+start;
+        }
+
         private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0 && wParam == (IntPtr)WM_LBUTTONDOWN)
+            int msg=(int)wParam;
+            bool down=msg==WM_LBUTTONDOWN || msg==WM_MBUTTONDOWN;
+            bool up=msg==0x0202 || msg==WM_MBUTTONUP;
+            if(nCode>=0 && (down || up || msg==0x020A))
             {
                 try
                 {
-                    MSLLHOOKSTRUCT mouse = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-                    IntPtr hWnd = GetForegroundWindow();
-                    string title = ReadWindowText(hWnd);
-                    if (ShouldCaptureWindow(title))
+                    var mouse=(MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam,typeof(MSLLHOOKSTRUCT));
+                    var target=Approved(MacroWindow.RootAt(mouse.pt.x,mouse.pt.y));
+                    if(down) pressed=null;
+                    if(target!=null && (mouse.flags & 1)==0)
                     {
-                        bool sensitive = IsSensitiveContext(hWnd, title);
-                        string pointHint = "Point(" + mouse.pt.x + "," + mouse.pt.y + ")";
-                        RaiseInputCaptured(new CapturedInputEvent
+                        var point=target.Position(mouse.pt.x,mouse.pt.y);
+                        if(point!=null && down)
                         {
-                            ActionType = "Click",
-                            WindowTitle = title,
-                            TargetHint = pointHint,
-                            Value = sensitive ? "" : pointHint,
-                            IsSensitiveField = sensitive
-                        });
+                            pressed=target;
+                            downMiddle=msg==WM_MBUTTONDOWN;
+                            downControl=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
+                            downPoint=point;
+                            downStamp=target.CurrentStamp();
+                        }
+                        else if(point!=null && up && target==pressed && downMiddle==(msg==WM_MBUTTONUP))
+                        {
+                            RaiseInputCaptured(new CapturedInputEvent {
+                                WindowTitle=target.Name, Stamp=downStamp, ActionType="Click",
+                                TargetHint="Mouse", Value=PointerAction(downPoint,point,downMiddle,downControl) });
+                        }
+                        else if(point!=null && msg==0x020A && target.Focused())
+                        {
+                            int delta=unchecked((short)(mouse.mouseData>>16));
+                            RaiseInputCaptured(new CapturedInputEvent { WindowTitle=target.Name,
+                                Stamp=target.CurrentStamp(), ActionType="Click", TargetHint="Mouse",
+                                Value="Wheel:"+point+":"+delta });
+                        }
                     }
                 }
-                catch
-                {
-                }
+                catch(Exception) { RaiseEmergencyStop(); }
+                finally { if(up) pressed=null; }
             }
+            return CallNextHookEx(mouseHookId,nCode,wParam,lParam);
+        }
 
-            return CallNextHookEx(mouseHookId, nCode, wParam, lParam);
+        public static string Shortcut(int vk,bool shift)
+        {
+            if(vk==9) return shift?"Ctrl+Shift+Tab":"Ctrl+Tab";
+            if(shift) return null;
+            if(vk>=49 && vk<=57) return "Ctrl+"+(char)vk;
+            if(vk==65 || vk==67 || vk==86 || vk==76 || vk==84 || vk==87) return "Ctrl+"+(char)vk;
+            return null;
         }
 
         private IntPtr KeyboardHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
@@ -329,13 +401,15 @@ namespace Automation.Infrastructure
                     else if (wParam == (IntPtr)WM_KEYDOWN)
                     {
                         IntPtr hWnd = GetForegroundWindow();
-                        string title = ReadWindowText(hWnd);
-                        if (ShouldCaptureWindow(title))
+                        var target=Approved(hWnd);
+                        if (target!=null)
                         {
+                            string title=target.Caption();
                             bool isInjected = (kbd.flags & LLKHF_INJECTED) != 0;
                             bool capsLockOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
-                            string keyText = TranslateVirtualKey(vkCode, (int)kbd.scanCode, shiftPressed, capsLockOn);
-                            if (keyText == null)
+                            if ((GetAsyncKeyState(0x12)&0x8000)!=0 || (GetAsyncKeyState(0x5B)&0x8000)!=0 || (GetAsyncKeyState(0x5C)&0x8000)!=0) return CallNextHookEx(keyboardHookId,nCode,wParam,lParam);
+                            string keyText = ctrlPressed ? Shortcut(vkCode,shiftPressed) : TranslateVirtualKey(vkCode, (int)kbd.scanCode, shiftPressed, capsLockOn);
+                            if (keyText == null || (keyText=="Ctrl+W" && !target.IsChrome))
                                 return CallNextHookEx(keyboardHookId, nCode, wParam, lParam);
 
                             long nowTicks = DateTime.UtcNow.Ticks;
@@ -362,8 +436,9 @@ namespace Automation.Infrastructure
                             RaiseInputCaptured(new CapturedInputEvent
                             {
                                 ActionType = "Key",
-                                WindowTitle = title,
-                                TargetHint = "Key(" + keyText + ")",
+                                WindowTitle = target.Name,
+                                Stamp = MacroWindow.Fingerprint(target.ProcessName,title),
+                                TargetHint = "Key",
                                 Value = sensitive ? "" : keyText,
                                 IsSensitiveField = sensitive
                             });
@@ -410,7 +485,7 @@ namespace Automation.Infrastructure
             return len > 0 ? sb.ToString() : "";
         }
 
-        private static bool IsSensitiveContext(IntPtr foregroundWindow, string windowTitle)
+        public static bool IsSensitiveContext(IntPtr foregroundWindow, string windowTitle)
         {
             if (ContainsSensitiveKeyword(windowTitle))
                 return true;
