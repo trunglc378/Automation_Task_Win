@@ -124,8 +124,8 @@ namespace Automation.Bootstrap
             panel.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Text=meta==null?
                 "Mở đúng trang trước khi lưu. Chỉ lưu mã đối chiếu tiêu đề.":
                 "Bỏ chọn để dùng mã đích "+meta[2].Substring(0,6)+(add?" của bước trước.":" đã ghi.")+" Nếu đổi trang, hãy mở đúng tab và đánh dấu ô trên." });
-            string[] kinds={"Text","Key","Click","Wheel","Drag","CtrlClick","MiddleClick","Link"};
-            var kind=new ComboBox { ItemsSource=new[]{"Gõ văn bản","Phím / tổ hợp phím","Nhấp chuột","Cuộn chuột","Kéo chọn","Ctrl + nhấp trái","Nhấp chuột giữa","Chrome · Mở liên kết theo tên"} };
+            string[] kinds={"Text","Key","Click","Wheel","Drag","CtrlClick","MiddleClick","Link","SelectText"};
+            var kind=new ComboBox { ItemsSource=new[]{"Gõ văn bản","Phím / tổ hợp phím","Nhấp chuột","Cuộn chuột","Kéo chọn","Ctrl + nhấp trái","Nhấp chuột giữa","Chrome · Mở liên kết theo tên","Chrome · Chọn văn bản"} };
             Field(panel,"Thao tác",kind);
             var value=new TextBox { TextWrapping=TextWrapping.Wrap,MaxHeight=88,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
             var key=new ComboBox { ItemsSource=MacroSteps.Keys,SelectedIndex=0,Padding=new Thickness(6) };
@@ -141,7 +141,8 @@ namespace Automation.Bootstrap
                 "Điểm đầu:điểm cuối. Ví dụ 100,200,1280,720,96:180,200,1280,720,96.",
                 "X,Y,rộng,cao,DPI. Ctrl + nhấp liên kết thường mở tab nền. Dùng Ctrl+Tab để chuyển tab.",
                 "X,Y,rộng,cao,DPI. Nhấp giữa lên liên kết thường mở tab nền.",
-                "Nhập chính xác tên liên kết hiển thị trong Chrome. Ứng dụng chờ một liên kết duy nhất trong trang và mở bằng UI Automation."
+                "Nhập URL đầy đủ (https://…) nếu Chrome cung cấp URL, hoặc tên liên kết chính xác. Ứng dụng chờ một liên kết duy nhất trong trang và mở bằng UI Automation.",
+                "Thay tọa độ bằng cụm chữ chính xác trên trang. Giữ bước Ctrl+C phía sau. Cụm chữ được lưu cục bộ."
             };
             kind.SelectionChanged+=delegate {
                 int i=kind.SelectedIndex;

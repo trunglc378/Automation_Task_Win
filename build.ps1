@@ -1,4 +1,4 @@
-﻿param([switch]$Test, [ValidateSet("bin","bin/Replay","bin/Recovery","bin/Flexible","bin/Tabs","bin/Desktop","bin/Desktop2")][string]$OutputDir="bin")
+﻿param([switch]$Test, [ValidateSet("bin","bin/Replay","bin/Recovery","bin/Flexible","bin/Tabs","bin/Desktop","bin/Desktop2","bin/Desktop22","bin/Desktop221","bin/Desktop222","bin/Desktop223")][string]$OutputDir="bin")
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {

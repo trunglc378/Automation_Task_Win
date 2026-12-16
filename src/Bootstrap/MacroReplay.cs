@@ -15,6 +15,11 @@ namespace Automation.Bootstrap
     {
         long lastRecordedAt;
         CancellationTokenSource replayStop;
+        bool pauseRequested;
+        void CheckPause()
+        {
+            if(pauseRequested) throw new InvalidOperationException("Bạn đã yêu cầu tạm dừng trước thao tác tiếp theo.");
+        }
         const int StopId=0x5341;
         [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,uint vk);
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd,int id);
@@ -48,10 +53,26 @@ namespace Automation.Bootstrap
             int delay;
             if(parts.Length!=4 || parts[0]!="SATW2" || !Int32.TryParse(parts[1],out delay)
                 || delay<0 || delay>30000 || parts[2].Length!=44 ||
-                (parts[3]!="Key" && parts[3]!="Mouse" && parts[3]!="Text" && parts[3]!="Link") || String.IsNullOrWhiteSpace(step.Target.Application)
+                (parts[3]!="Key" && parts[3]!="Mouse" && parts[3]!="Text" && parts[3]!="Link" && parts[3]!="SelectText") || String.IsNullOrWhiteSpace(step.Target.Application)
                 || String.IsNullOrEmpty(step.ValueTemplate))
                 throw new InvalidOperationException("Bản ghi cũ hoặc thiếu đích. Hãy ghi lại để lưu cửa sổ, tab và tổ hợp phím.");
             return parts;
+        }
+
+        // One tick is 50 ms. Never repeat paste or replay the drag automatically.
+        public static async Task<uint> WaitForCopy(uint before,int ticks,bool retry,Func<uint> sequence,
+            Func<bool> sameTarget,Action resend,Func<Task> delay)
+        {
+            for(int poll=1;poll<=ticks;poll++)
+            {
+                await delay();
+                if(!sameTarget()) return 0;
+                uint current=sequence();
+                if(current!=0 && current!=before) return current;
+                if(retry && poll==40 && ticks>=60 && current==before && before!=0)
+                    resend();
+            }
+            return 0;
         }
 
         public static bool PasteAllowed(uint copied,uint current)
@@ -226,6 +247,9 @@ namespace Automation.Bootstrap
                 var known=new System.Collections.Generic.List<MacroWindow>();
                 int attempts=RecoverySetting(Get<TextBox>("RecoveryAttempts").Text,0,9);
                 int seconds=RecoverySetting(Get<TextBox>("RecoverySeconds").Text,1,60);
+                var mode=Get<ComboBox>("RecoveryMode");
+                if(mode.SelectedIndex==1) attempts=0;
+                mode.IsEnabled=false;
                 int skipped=0;
                 source.AddHook(ReplayHotKey);
                 registered=RegisterHotKey(source.Handle,StopId,6,0x7A);
@@ -235,7 +259,8 @@ namespace Automation.Bootstrap
                 Get<WrapPanel>("StepTools").IsEnabled=Get<ListBox>("CatalogList").IsEnabled=false;
                 Get<ComboBox>("CaptureScope").IsEnabled=false;
                 ShowBadge(false);
-                Btn("StopReplay").IsEnabled=true;
+                pauseRequested=false;
+                Btn("PauseReplayButton").IsEnabled=Btn("StopReplay").IsEnabled=true;
                 MacroWindow previous=null;
                 for(int round=1;round<=count;round++)
                 {
@@ -263,14 +288,45 @@ namespace Automation.Bootstrap
                         while(true)
                         {
                             bool sent=false;
+                            string reason;
                             try
                             {
-                                if(delay) await Task.Delay(Math.Max(i==0?250:25,Int32.Parse(meta[1])),ct);
+                                if(badge!=null) badge.Progress=(indices[i]+1)+"/"+workflow.Steps.Count;
+                                if(delay)
+                                {
+                                    int remaining=Math.Max(i==0?250:25,Int32.Parse(meta[1]));
+                                    while(remaining>0)
+                                    {
+                                        CheckPause();
+                                        int slice=Math.Min(remaining,150);
+                                        await Task.Delay(slice,ct);
+                                        remaining-=slice;
+                                    }
+                                }
+                                CheckPause();
                                 if(target==null)
                                 {
                                     string name=step.Target.Application;
                                     var expected=new System.Collections.Generic.Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) { {name,stamp} };
-                                    target=MacroWindow.Resolve(expected.Keys,expected)[name];
+                                    bool chrome=String.Equals(name,"Chrome",StringComparison.OrdinalIgnoreCase) ||
+                                        String.Equals(MacroWindow.ProcessAlias(name),"chrome",StringComparison.OrdinalIgnoreCase);
+                                    var launch=System.Diagnostics.Stopwatch.StartNew();
+                                    for(int probe=0;target==null;probe++)
+                                    {
+                                        ct.ThrowIfCancellationRequested();
+                                        CheckPause();
+                                        try { target=MacroWindow.Resolve(expected.Keys,expected)[name]; }
+                                        catch(InvalidOperationException)
+                                        {
+                                            if(!chrome || probe>=attempts || launch.ElapsedMilliseconds>=seconds*1000) throw;
+                                        }
+                                        if(target==null)
+                                        {
+                                            if(badge!=null) badge.Progress="Chờ Chrome";
+                                            status.Text=progress+" · Đang chờ cửa sổ Chrome";
+                                            await Task.Delay(Math.Min(1000,seconds*1000/Math.Max(1,attempts)),ct);
+                                        }
+                                    }
                                     if(targets.Any(pair=>!String.Equals(pair.Key,name,StringComparison.OrdinalIgnoreCase)
                                         && pair.Value.Alive() && pair.Value.Handle==target.Handle))
                                     {
@@ -287,6 +343,7 @@ namespace Automation.Bootstrap
                                 }
                                 var ready=await RecoverTarget(known,target,previous,stamp,kind=="Link"?value:null,
                                     attempts,seconds,progress,manual,ct);
+                                CheckPause();
                                 target=ready.Window;
                                 if(!known.Any(w=>w.Handle==target.Handle)) known.Add(target);
                                 targets[step.Target.Application]=target;
@@ -299,7 +356,11 @@ namespace Automation.Bootstrap
                                     previous=target;
                                     break;
                                 }
-                                if(kind=="Link")
+                                if(kind=="SelectText")
+                                {
+                                    await Task.Run(()=>ChromeAccess.SelectPhrase(target,stamp,value,ct),ct);
+                                }
+                                else if(kind=="Link")
                                 {
                                     sent=true;
                                     await Task.Run(()=>{
@@ -311,6 +372,16 @@ namespace Automation.Bootstrap
                                 else if(kind=="Mouse")
                                 {
                                     await ClearPointerPath(target,value,stamp,ct);
+                                    CheckPause();
+                                    if(target.IsChrome && value.StartsWith("Drag:",StringComparison.Ordinal) &&
+                                        i+1<steps.Length && parsed[i+1][3]=="Key" && steps[i+1].ValueTemplate=="Ctrl+C")
+                                    {
+                                        int x,y;
+                                        target.ScreenPoint(value.Split(':')[1],out x,out y);
+                                        if(await Task.Run(()=>ChromeAccess.StartsOnImage(x,y),ct))
+                                            throw new InvalidOperationException("Điểm kéo nằm trên ảnh. Dừng và sửa bước này thành Chrome · Chọn văn bản, nhập cụm chữ cần sao chép.");
+                                        CheckPause();
+                                    }
                                     await inputAdapter.PointerAsync(target,value,stamp,()=>sent=true,ct);
                                 }
                                 else
@@ -335,13 +406,19 @@ namespace Automation.Bootstrap
                                         if(value=="Ctrl+C")
                                         {
                                             copied=0;
-                                            for(int poll=0;poll<40;poll++)
-                                            {
-                                                await Task.Delay(50,ct);
-                                                uint seq=MacroWindow.GetClipboardSequenceNumber();
-                                                if(seq!=0 && seq!=before) { copied=seq; break; }
-                                            }
-                                            if(copied==0) throw new InvalidOperationException("Ctrl+C chưa cập nhật clipboard. Hãy kiểm tra vùng chọn.");
+                                            int ticks=target.IsChrome?Math.Min(seconds,6)*20:40;
+                                            if(badge!=null) badge.Progress="Chờ Ctrl+C";
+                                            copied=await WaitForCopy(before,ticks,target.IsChrome && attempts>0,
+                                                MacroWindow.GetClipboardSequenceNumber,
+                                                ()=>!pauseRequested && target.Focused() && target.CurrentStamp()==stamp,
+                                                ()=>{
+                                                    if(WindowsGlobalInputHook.IsSensitiveContext(target.Handle,target.Caption()) ||
+                                                        !target.Focused() || target.CurrentStamp()!=stamp ||
+                                                        MacroWindow.GetClipboardSequenceNumber()!=before) return;
+                                                    ct.ThrowIfCancellationRequested();
+                                                    inputAdapter.Shortcut("Ctrl+C");
+                                                },()=>Task.Delay(50,ct));
+                                            if(copied==0) throw new InvalidOperationException("Chưa xác nhận được Ctrl+C. Mở đúng trang, bôi đen lại đoạn cần sao chép rồi quay về SATW và bấm Thử lại.");
                                         }
                                     }
                                     else { sent=true; ReplayKeyOrText(value); }
@@ -350,10 +427,9 @@ namespace Automation.Bootstrap
                                 break;
                             }
                             catch(OperationCanceledException) { throw; }
-                            catch(Exception ex)
+                            catch(Exception ex) { reason=ex.Message; }
                             {
                                 ct.ThrowIfCancellationRequested();
-                                string reason=ex.Message;
                                 if(i==0 && !sent && target!=null && target.Alive())
                                 {
                                     int match=FirstMatchingStep(workflow,indices,target.CurrentStamp());
@@ -367,8 +443,14 @@ namespace Automation.Bootstrap
                                 Decision decision;
                                 if(badge!=null) badge.Hide();
                                 bool desktop=!sent && kind=="Mouse" && target!=null && target.IsDesktop(stamp);
-                                try { decision=PauseReplay(progress,reason,sent,ct,canBind?target:null,desktop); }
-                                finally { if(badge!=null && !ct.IsCancellationRequested) badge.Show(); }
+                                pauseRequested=false;
+                                Btn("PauseReplayButton").IsEnabled=false;
+                                try { decision=await PauseReplay(progress,reason,sent,ct,canBind?target:null,desktop,sent && kind=="Key" && value=="Ctrl+C"); }
+                                finally
+                                {
+                                    Btn("PauseReplayButton").IsEnabled=true;
+                                    if(badge!=null && !ct.IsCancellationRequested) badge.Show();
+                                }
                                 if(decision==Decision.Desktop)
                                 {
                                     showDesktop=true;
@@ -411,10 +493,11 @@ namespace Automation.Bootstrap
                 Btn("ReplayWorkflowButton").IsEnabled=Btn("DeleteWorkflowButton").IsEnabled=Btn("RecordToggle").IsEnabled=true;
                 Get<TextBox>("RecoverySeconds").IsEnabled=Get<TextBox>("RecoveryAttempts").IsEnabled=Get<TextBox>("RepeatCount").IsEnabled=true;
                 Get<WrapPanel>("StepTools").IsEnabled=Get<ListBox>("CatalogList").IsEnabled=true;
+                Get<ComboBox>("RecoveryMode").IsEnabled=true;
                 EndBadge();
                 RestoreReplayWindow();
                 Get<ComboBox>("CaptureScope").IsEnabled=true;
-                Btn("StopReplay").IsEnabled=false;
+                Btn("PauseReplayButton").IsEnabled=Btn("StopReplay").IsEnabled=false;
                 UpdateStepButtons();
             }
         }

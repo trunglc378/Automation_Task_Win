@@ -19,7 +19,7 @@ namespace Automation.Bootstrap
         Window permission;
         IntPtr observed;
         MacroWindow pending;
-        CursorBadge badge;
+        CursorBadge badge, replayPointer;
 
         void ScopeChanged()
         {
@@ -33,9 +33,19 @@ namespace Automation.Bootstrap
         void ShowBadge(bool recording)
         {
             Get<CheckBox>("ShowPointer").IsEnabled=false;
-            if(recording || Get<CheckBox>("ShowPointer").IsChecked==true)
+            if(recording || replayStop!=null)
             {
-                badge=new CursorBadge(recording,Get<CheckBox>("ShowPointer").IsChecked==true);
+                bool pointer=Get<CheckBox>("ShowPointer").IsChecked==true;
+                badge=new CursorBadge(recording,recording && pointer);
+                if(!recording && pointer)
+                {
+                    replayPointer=new CursorBadge(false,true);
+                    replayPointer.Show();
+                    badge.IsVisibleChanged+=delegate {
+                        if(replayPointer==null) return;
+                        if(badge.IsVisible) replayPointer.Show(); else replayPointer.Hide();
+                    };
+                }
                 badge.SetApproved(!recording || sessionWindows==null);
                 badge.Show();
             }
@@ -43,6 +53,7 @@ namespace Automation.Bootstrap
 
         void EndBadge()
         {
+            if(replayPointer!=null) { replayPointer.Close(); replayPointer=null; }
             if(badge!=null) { badge.Close(); badge=null; }
             Get<CheckBox>("ShowPointer").IsEnabled=true;
         }
@@ -50,6 +61,8 @@ namespace Automation.Bootstrap
         void BeginCapture(string target,int mode)
         {
             Get<ComboBox>("CaptureScope").IsEnabled=false;
+            globalHook.CaptureLinks=Get<CheckBox>("CaptureLinks").IsChecked==true;
+            Get<CheckBox>("CaptureLinks").IsEnabled=false;
             if(mode==0)
             {
                 sessionWindows=new Dictionary<string,MacroWindow>(StringComparer.OrdinalIgnoreCase);
@@ -70,6 +83,7 @@ namespace Automation.Bootstrap
 
         void EndCapture()
         {
+            Get<CheckBox>("CaptureLinks").IsEnabled=true;
             if(watch!=null) { watch.Stop(); watch=null; }
             if(permission!=null) permission.Close();
             observed=IntPtr.Zero;
@@ -140,6 +154,7 @@ namespace Automation.Bootstrap
         readonly DispatcherTimer timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(33) };
         readonly TextBlock label=new TextBlock { Foreground=Brushes.White,FontWeight=FontWeights.SemiBold,FontSize=12 };
         readonly bool coordinates,recording;
+        public string Progress="PHÁT";
         bool approved=true;
         IntPtr handle;
         public void SetApproved(bool value) { approved=value; }
@@ -161,14 +176,28 @@ namespace Automation.Bootstrap
             var pill=new Border { Background=Brushes.Black,BorderBrush=Brushes.White,BorderThickness=new Thickness(1),
                 CornerRadius=new CornerRadius(5),Padding=new Thickness(6,3,6,3),Child=label };
             canvas.Children.Add(pill);
+            bool fixedStatus=!recording && !coordinates;
+            if(fixedStatus)
+            {
+                Width=306; Height=34;
+                Left=SystemParameters.WorkArea.Right-Width-12;
+                Top=SystemParameters.WorkArea.Bottom-Height-12;
+                pill.Background=new SolidColorBrush(Color.FromRgb(0,83,83));
+                pill.Padding=new Thickness(12,6,12,6);
+            }
             SourceInitialized+=delegate {
                 handle=new WindowInteropHelper(this).Handle;
                 SetWindowLong(handle,-20,GetWindowLong(handle,-20)|0x20|0x08000000|0x80);
             };
             timer.Tick+=delegate {
+                if(fixedStatus)
+                {
+                    label.Text="▶ SATW  "+Progress+"   ·   Ctrl+Shift+F11 dừng";
+                    return;
+                }
                 XY pt;
                 if(!GetCursorPos(out pt)) return;
-                label.Text=(recording?(approved?"● GHI":"● CHỜ"):"▶ PHÁT")+(coordinates?"  X "+pt.X+"  Y "+pt.Y:"");
+                label.Text=(recording?(approved?"● GHI":"● CHỜ"):"")+(coordinates?"  X "+pt.X+"  Y "+pt.Y:"");
                 var source=PresentationSource.FromVisual(this);
                 if(source==null || source.CompositionTarget==null) return;
                 var scale=source.CompositionTarget.TransformToDevice;

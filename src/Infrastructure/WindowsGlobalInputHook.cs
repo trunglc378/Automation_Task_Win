@@ -287,6 +287,9 @@ namespace Automation.Infrastructure
 
         private Dictionary<string,MacroWindow> allowed;
         private MacroWindow pressed;
+        public bool CaptureLinks { get; set; }
+        System.Threading.Tasks.Task<string> linkProbe;
+        bool probeCurrent;
         private string downPoint, downStamp;
         private bool downControl, downMiddle;
         private const int WM_MBUTTONDOWN=0x0207, WM_MBUTTONUP=0x0208;
@@ -352,12 +355,24 @@ namespace Automation.Infrastructure
                             downControl=(GetAsyncKeyState(VK_CONTROL)&0x8000)!=0;
                             downPoint=point;
                             downStamp=target.CurrentStamp();
+                            probeCurrent=false;
+                            if(CaptureLinks && target.IsChrome && !downMiddle && !downControl &&
+                                (linkProbe==null || linkProbe.IsCompleted))
+                            {
+                                string stamp=downStamp;
+                                linkProbe=System.Threading.Tasks.Task.Run(()=>ChromeAccess.LinkAt(target,stamp,mouse.pt.x,mouse.pt.y));
+                                probeCurrent=true;
+                            }
                         }
                         else if(point!=null && up && target==pressed && downMiddle==(msg==WM_MBUTTONUP))
                         {
+                            string action=PointerAction(downPoint,point,downMiddle,downControl);
+                            string link=probeCurrent && action.StartsWith("Click:",StringComparison.Ordinal) &&
+                                linkProbe.Status==System.Threading.Tasks.TaskStatus.RanToCompletion &&
+                                target.Focused() && target.CurrentStamp()==downStamp ? linkProbe.Result:null;
                             RaiseInputCaptured(new CapturedInputEvent {
                                 WindowTitle=target.Name, Stamp=downStamp, ActionType="Click",
-                                TargetHint="Mouse", Value=PointerAction(downPoint,point,downMiddle,downControl) });
+                                TargetHint=link==null?"Mouse":"Link", Value=link??action });
                         }
                         else if(point!=null && msg==0x020A && target.Focused())
                         {

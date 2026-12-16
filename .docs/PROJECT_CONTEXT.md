@@ -4,17 +4,17 @@
 
 Đọc [yêu cầu hợp nhất](Yeu%20cau%20phan%20mem.md) và [Báo cáo 1](Bao%20cao%201/Report1_Gioi_thieu.md) trước khi thay đổi phạm vi. Khi có xung đột với tài liệu v1, dùng quyết định v2.0. [Quy tắc phối hợp](MULTI_AGENT.md) áp dụng cho người và agent phát triển. Các vai trò dự án không tạo ra tài khoản trong sản phẩm.
 
-## Phạm vi
+## Phạm vi & Định hướng 2.1 (Cập nhật 16/12/2026)
 
 | Quyết định | Hệ quả triển khai |
 |---|---|
-| Một ứng dụng SATW | Tiếp tục dự án Automation_Task_Win. SACD kết thúc với tư cách dự án nghiệp vụ riêng. |
+| Một ứng dụng SATW (lõi Quan sát → AI → Thực thi) | Tiếp tục dự án Automation_Task_Win với lõi chính chuyển sang vòng lặp **Quan sát (Clipboard / Chụp màn hình / Đọc DOM) → AI xử lý (Text + Ảnh → JSON) → Tự điền / Thực thi (Chrome Extension + UIA)**. Macro tọa độ (SCR-02) giữ lại ở vai trò công cụ phụ trợ cho tác vụ lặp cố định. |
 | Một máy, một người tại một thời điểm | Cài độc lập trên từng máy. Dùng hồ sơ Windows hiện hành, không cần tài khoản SATW, máy chủ hay quản trị tập trung. |
 | Ngoại tuyến là mặc định | Ghi, sửa, chạy quy trình, OCR, kho kiến thức và báo cáo cá nhân hoạt động khi ngắt Internet. Tác vụ dùng website nội bộ cần mạng nội bộ tương ứng. |
 | Không chạy trợ lý AI trên máy | Không cài Ollama, LLM, VLM hoặc mô hình tạo vector cục bộ. Giữ Tesseract và dữ liệu nhận dạng chữ Việt, Anh để đọc ảnh scan bằng CPU. |
-| AI trực tuyến tùy chọn | Người dùng quyết định nhà cung cấp và nội dung được gửi. Chỉ máy được phép mới bật Online. Không yêu cầu gói AI trả phí. |
-| Tái sử dụng nghiệp vụ | Số văn bản, ngày ký, số hóa đơn hay mã hồ sơ đều là trường do người dùng định nghĩa trong mẫu. |
-| Quyền kiểm soát | Tách quyền gửi dữ liệu, quyền thực thi và quyền gửi kết quả cuối. Thay đổi trên ứng dụng đích phải được kiểm chứng. |
+| AI trực tuyến đa phương thức linh hoạt | Ưu tiên **API trực tiếp** (Gemini API + chuẩn OpenAI-compatible tự nhập Base URL, API Key, Model; hỗ trợ gửi chữ + ảnh và trả JSON cấu trúc), kèm tùy chọn **Web AI** dự phòng. Người dùng quyết định nhà cung cấp và nội dung được gửi. |
+| Cơ chế thực thi 2 tầng | Tầng 1 (Web Chrome/Edge): **Chrome Extension cục bộ (Manifest V3)** nối `localhost` với SATW để đọc câu hỏi và điền đáp án chính xác theo DOM ngay trên trình duyệt đang đăng nhập sẵn. Tầng 2 (App Desktop): **Windows UI Automation** + phím/chuột. |
+| Quyền kiểm soát & 3 chế độ | Tách quyền gửi văn bản/ảnh, quyền thực thi và quyền nộp bài cuối. Giữ đủ 3 chế độ **Suggest** (chỉ gợi ý), **Manual** (tự điền rồi dừng chờ kiểm tra & tự nộp) và **Auto** (chỉ tự nộp trên nền tảng cho phép khi mọi câu rõ ràng không xung đột và tự dừng khi gặp ngoại lệ). |
 
 Ngoài phạm vi phiên bản này gồm ứng dụng di động, điều hành nhiều máy, phân quyền theo tổ chức, luân chuyển hồ sơ giữa hai máy qua USB, trình ký, giao nhận văn bản theo cấp và dịch vụ AI cục bộ. Xuất quy trình và sao lưu tệp cá nhân vẫn được hỗ trợ.
 

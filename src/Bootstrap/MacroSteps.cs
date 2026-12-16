@@ -24,7 +24,7 @@ namespace Automation.Bootstrap
         {
             var meta=Metadata(step);
             if(meta==null || meta[3]=="Text") return "Text";
-            if(meta[3]=="Link") return "Link";
+            if(meta[3]=="Link" || meta[3]=="SelectText") return meta[3];
             if(meta[3]=="Mouse") return step.ValueTemplate.Split(':')[0];
             return Keys.Contains(step.ValueTemplate) ? "Key" : "Text";
         }
@@ -40,6 +40,7 @@ namespace Automation.Bootstrap
             string action;
             switch(Kind(step))
             {
+                case "SelectText": action=show?"Chọn chữ · "+value:"Chọn văn bản (ẩn)"; break;
                 case "Link": action=show?"Mở liên kết · "+value:"Mở liên kết (ẩn tên)"; break;
                 case "Key": action=value; break;
                 case "CtrlClick": action="Ctrl + nhấp · "+payload; break;
@@ -97,6 +98,11 @@ namespace Automation.Bootstrap
             if(kind=="Key")
             {
                 if(!Keys.Contains(value)) throw new ArgumentException("Phím chưa hỗ trợ.");
+            }
+            else if(kind=="SelectText")
+            {
+                if(String.IsNullOrWhiteSpace(value) || value.Length>512 || value.Any(Char.IsControl))
+                    throw new ArgumentException("Nhập cụm chữ cần chọn trên một dòng, tối đa 512 ký tự.");
             }
             else if(kind=="Link")
             {

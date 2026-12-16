@@ -15,6 +15,15 @@ internal static class MacroChecks
     }
     public static void Run(Action<bool,string> check)
     {
+        check(Desktop.ChromeAttemptDue(0,3,10000,500) && !Desktop.ChromeAttemptDue(1,3,10000,550)
+            && !Desktop.ChromeAttemptDue(0,0,10000,9000),"Chrome fast first retry, spaced subsequent attempts");
+        check(ChromeAccess.LinkMatches("https://cafef.vn/A","news","https://cafef.vn/A")
+            && !ChromeAccess.LinkMatches("https://cafef.vn/A","https://cafef.vn/A","https://cafef.vn.evil/A")
+            && ChromeAccess.LinkMatches("Tin mới","Tin mới",""),"exact Chrome URL or accessible name");
+        check(ChromeAccess.RecordLink("Bài viết","https://cafef.vn/bai.htm")=="https://cafef.vn/bai.htm"
+            && ChromeAccess.RecordLink("Bài viết","https://cafef.vn/?token=abc")=="Bài viết"
+            && ChromeAccess.RecordLink("https://a.vn/?token=abc",null)==null
+            && ChromeAccess.RecordLink("","javascript:void(0)")==null,"avoid capturing URL parameters or scripts");
         string desktopId=MacroWindow.Fingerprint("explorer","Program Manager");
         check(MacroWindow.IsDesktopIdentity("explorer","Progman",desktopId),"step 34 desktop is the Explorer shell");
         check(!MacroWindow.IsDesktopIdentity("explorer","CabinetWClass",desktopId) &&
@@ -53,6 +62,10 @@ internal static class MacroChecks
               "exact Chrome tab fingerprint only");
         check(MacroWindow.SameBrowserTarget(14,14,title,title) && !MacroWindow.SameBrowserTarget(14,17,title,title) &&
               !MacroWindow.SameBrowserTarget(14,14,title,"different"),"step 58 requires same browser process and expected page");
+        var phrase=MacroSteps.Create(null,"@chrome#1",title,"400","SelectText","Khánh Phương và vợ");
+        check(MacroSteps.Kind(phrase)=="SelectText" && !MacroSteps.Detail(phrase,0,false).Contains("Khánh")
+            && MacroSteps.Detail(phrase,0,true).Contains("Khánh Phương và vợ"),"select phrase instead of dragging pixels");
+        check(Rejected(()=>MacroSteps.Create(null,"Chrome",title,"0","SelectText","  ")),"reject blank selection");
         var link=MacroSteps.Create(null,"Chrome",title,"500","Link","Bài báo");
         var savedLink=WorkflowCatalog.Deserialize(WorkflowCatalog.Serialize(new WorkflowMetadata {
             Name="Đọc",Id="link",Steps=new List<Step>{link} })).Steps[0];
@@ -114,6 +127,15 @@ internal static class MacroChecks
         check(WindowsGlobalInputHook.Shortcut(67,false)=="Ctrl+C" && WindowsGlobalInputHook.Shortcut(86,false)=="Ctrl+V"
             && WindowsGlobalInputHook.Shortcut(84,false)=="Ctrl+T" && WindowsGlobalInputHook.Shortcut(76,false)=="Ctrl+L"
             && WindowsGlobalInputHook.Shortcut(9,true)=="Ctrl+Shift+Tab","browser shortcuts");
+        int sends=0, ticks=0;
+        Func<System.Threading.Tasks.Task> tick=()=>{ticks++;return System.Threading.Tasks.Task.FromResult(0);};
+        check(Desktop.WaitForCopy(7,100,true,()=>ticks>=48?8u:7u,()=>true,()=>sends++,tick).Result==8 && sends==1,"Chrome retries copy once when unchanged");
+        sends=ticks=0;
+        check(Desktop.WaitForCopy(7,100,true,()=>ticks>=3?9u:7u,()=>true,()=>sends++,tick).Result==9 && sends==0,"early copy needs no retry");
+        ticks=0;
+        check(Desktop.WaitForCopy(7,100,true,()=>7u,()=>ticks<4,()=>sends++,tick).Result==0 && sends==0,"lost target blocks copy retry");
+        ticks=0;
+        check(Desktop.WaitForCopy(7,100,false,()=>7u,()=>true,()=>sends++,tick).Result==0 && sends==0,"supervised copy never resends");
         check(!Desktop.PasteAllowed(0,0) && !Desktop.PasteAllowed(8,9) && Desktop.PasteAllowed(8,8),"block stale clipboard");
         check(Desktop.ParseRepeat("1")==1 && Desktop.ParseRepeat("10")==10 && Desktop.ParseRepeat("999")==999,"repeat bounds");
         check(Rejected(()=>Desktop.ParseRepeat("0")) && Rejected(()=>Desktop.ParseRepeat("-3")) &&

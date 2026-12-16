@@ -28,10 +28,26 @@ class Checks
             Check(handle!=IntPtr.Zero && !badge.ShowActivated && !badge.IsHitTestVisible && !badge.Focusable && badge.Topmost,
                   "pointer overlay initializes without activation or WPF hit testing");
             badge.Close();
-            var view=new Desktop().View;
+            var desktop=new Desktop();
+            var view=desktop.View;
+            var panel=(System.Windows.Controls.ScrollViewer)view.FindName("RecoveryPanel");
+            var pause=typeof(Desktop).GetMethod("PauseReplay",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            var pending=(Task)pause.Invoke(desktop,new object[]{"33/44","Chrome",false,ct,null,false,false});
+            Check(!pending.IsCompleted && panel.Visibility==System.Windows.Visibility.Visible,"inline recovery waits without modal window");
+            var stack=(System.Windows.Controls.StackPanel)panel.Content;
+            var actions=(System.Windows.Controls.WrapPanel)stack.Children[stack.Children.Count-1];
+            ((System.Windows.Controls.Button)actions.Children[0]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Check(pending.IsCompleted && panel.Content==null && panel.Visibility==System.Windows.Visibility.Collapsed,"resume clears recovery panel");
+            var uncertain=(Task)pause.Invoke(desktop,new object[]{"33/44","Chrome",true,ct,null,false,false});
+            stack=(System.Windows.Controls.StackPanel)panel.Content;
+            actions=(System.Windows.Controls.WrapPanel)stack.Children[stack.Children.Count-1];
+            Check(actions.Children.Count==3 && ((System.Windows.Controls.Button)actions.Children[0]).Content.ToString()=="Thử lại","no blind resume after partial dispatch");
+            ((System.Windows.Controls.Button)actions.Children[2]).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Check(uncertain.IsCompleted && panel.Content==null,"stop clears inline recovery");
+            Check(view.FindName("PauseReplayButton")!=null && view.FindName("CaptureLinks")!=null,"pause and Chrome capture controls");
             Check(view.FindName("RepeatCount")!=null && view.FindName("StopReplay")!=null &&
                   view.FindName("StepPreview")!=null, "macro controls and preview loaded");
-            foreach(var control in new[]{"StepAdd","StepEdit","StepDelete","StepUp","StepDown","ShowTyped","ReplayFromStep","RecoveryAttempts","RecoverySeconds","CaptureScope","ShowPointer","CheckPoint"})
+            foreach(var control in new[]{"StepAdd","StepEdit","StepDelete","StepUp","StepDown","ShowTyped","ReplayFromStep","RecoveryAttempts","RecoverySeconds","CaptureScope","ShowPointer","CheckPoint","RecoveryMode","RecoveryPanel"})
                 Check(view.FindName(control)!=null,"step editor "+control);
             Check(view.FindName("Start")!=null && view.FindName("Items")!=null,"WPF resource and bindings");
             Check(view.FindName("MainTabs")!=null && view.FindName("OnlineToggle")!=null && view.FindName("KnowledgeSearch")!=null && view.FindName("BackupButton")!=null,"WPF new tabs and controls");
@@ -150,5 +166,6 @@ class Checks
         P3Checks.Run(Check);
         V2CoverageChecks.RunAll();
         V2FullFeatureChecks.RunAll();
+        StudyAssistantMvpChecks.Run(Check);
     }
 }

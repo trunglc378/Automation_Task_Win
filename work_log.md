@@ -105,3 +105,16 @@ Xác minh chỉ đọc bản ghi 241 bước. Đích là Program Manager. Kích 
 ## 16/12/2026 · Desktop 2.1
 
 Đã xác minh cửa sổ đang mở mang tiêu đề cũ. Tạo Chay-SATW.cmd trỏ bin/Desktop2/Automation.exe. Đã biên dịch lại cả bin/Automation.exe. Bổ sung kiểm tra điểm không phát thao tác, giữ nguyên lý do khi dừng từ hộp thoại. 217 kiểm tra đạt ở bin/Desktop2. Chưa phát thật 241 bước.
+
+## 16/12/2026 · TD-05 · Tái định hướng AI-Centric & Xây dựng MVP M10 End-to-End
+
+- **Yêu cầu liên quan**: FR-19, FR-26, FR-27, FR-29, FR-30, TD-05.
+- **Tài liệu điều hành đã cập nhật**: `.docs/PROJECT_CONTEXT.md`, `.docs/TECHNICAL_DECISIONS.md` (TD-05), `.docs/TASK_BOARD.md` (P5), `.docs/IMPLEMENTATION_STATUS.md`.
+- **Mã nguồn mới & nâng cấp**:
+  - `src/Domain/StudyTaskContracts.cs`, `src/Application/StudyAssistantOrchestrator.cs`: vòng lặp Quan sát → AI / Kho kiến thức → Lệnh điền & nộp theo `AnswerResolver` + `SubmissionGuard`.
+  - `src/Infrastructure/OnlineAiHttpClient.cs`: bổ sung `SendMultimodalAsync` hỗ trợ **Gemini API** và **OpenAI-compatible** (văn bản + ảnh PNG base64, bắt buộc quyền `DataClass.Screenshot`).
+  - `src/Infrastructure/ScreenCaptureService.cs`: đọc chữ/ảnh từ Clipboard và chụp vùng màn hình bằng Win32 GDI + lớp phủ WPF.
+  - `src/Infrastructure/LocalBridgeServer.cs` + `extensions/satw-chrome-bridge/` (`manifest.json`, `content.js`, `popup.html`, `popup.js`, `README.md`): cầu nối `127.0.0.1:17890` có `X-SATW-Token` và Chrome Extension Manifest V3 đọc DOM câu hỏi, tự điền theo nội dung đáp án, chỉ bấm nộp khi `allowSubmit=true` (có dừng an toàn nếu gặp CAPTCHA).
+  - `src/Presentation/Views/WorkflowsView.xaml`, `src/Bootstrap/StudyAssistantTab.cs`, `src/Bootstrap/App.xaml.cs`: thêm tab **M10 · Trợ lý AI & Tự điền**.
+- **Kiểm chứng**: `.\build.ps1 -OutputDir bin/Desktop223 -Test` → **260/260 PASS** (0 lỗi, 0 cảnh báo), bao gồm 27 phép kiểm mới trong `tests/Integration/StudyAssistantMvpChecks.cs`.
+- **Phần chưa kiểm chứng**: Chưa chạy thử thủ công trên trình duyệt Chrome thật với khóa API Gemini/OpenAI thật.

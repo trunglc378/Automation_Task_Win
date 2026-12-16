@@ -19,6 +19,7 @@ namespace Automation.Infrastructure
         public string EndpointUrl { get; set; }
         public string Model { get; set; }
         public string ApiKey { get; set; }
+        public AiApiFormat ApiFormat { get; set; }
         public bool IsFreeTier { get; set; }
         public decimal? EstimatedCostPerCall { get; set; }
         public int TimeoutMs { get; set; }
@@ -83,6 +84,87 @@ namespace Automation.Infrastructure
             return SendPromptAsync(provider, defaultScope, prompt, ct);
         }
 
+        /// <summary>
+        /// M08/M10 (TD-05): Gửi văn bản và/hoặc ảnh PNG (base64) tới Gemini API hoặc chuẩn OpenAI-compatible.
+        /// Bắt buộc kiểm tra quyền DataClass.Screenshot qua OnlinePolicy khi có ảnh đính kèm.
+        /// </summary>
+        public async Task<string> SendMultimodalAsync(
+            AiProviderConfig provider,
+            MachineScope scope,
+            string systemInstruction,
+            string userPrompt,
+            byte[] imagePngBytes,
+            CancellationToken ct)
+        {
+            if (provider == null)
+                throw new ArgumentNullException("provider");
+            if (String.IsNullOrWhiteSpace(provider.EndpointUrl))
+                throw new ArgumentException("Địa chỉ EndpointUrl của nhà cung cấp AI không được để trống.", "provider");
+
+            bool hasImage = imagePngBytes != null && imagePngBytes.Length > 0;
+            if (String.IsNullOrWhiteSpace(userPrompt) && !hasImage)
+                throw new ArgumentException("Cần ít nhất văn bản hoặc hình ảnh để gửi tới AI.", "userPrompt");
+
+            Uri endpointUri = ResolveEndpointUri(provider);
+            ct.ThrowIfCancellationRequested();
+
+            if (!String.IsNullOrWhiteSpace(provider.ApiKey))
+                redactor.RegisterSecret(provider.ApiKey);
+
+            MachineScope effectiveScope = scope ?? defaultScope;
+            DataClass[] dataClasses = hasImage
+                ? new DataClass[] { DataClass.Text, DataClass.Screenshot }
+                : new DataClass[] { DataClass.Text };
+
+            PolicyGrant preflightGrant = onlinePolicy.Evaluate(Operation.Propose, dataClasses, effectiveScope);
+            if (!preflightGrant.Allowed)
+            {
+                throw new InvalidOperationException(
+                    hasImage
+                        ? "Chính sách Trực tuyến/Ngoại tuyến (OnlinePolicy) không cho phép gửi ảnh chụp màn hình tới AI. Vui lòng bật chế độ Trực tuyến và cấp quyền gửi ảnh."
+                        : "Chính sách Trực tuyến/Ngoại tuyến (OnlinePolicy) không cho phép gửi văn bản tới AI. Vui lòng bật chế độ Trực tuyến và cấp quyền gửi văn bản.");
+            }
+
+            AiApiFormat format = ResolveApiFormat(provider, endpointUri);
+            string safeSystem = String.IsNullOrWhiteSpace(systemInstruction) ? "" : redactor.Redact(systemInstruction);
+            string safePrompt = String.IsNullOrWhiteSpace(userPrompt) ? "" : redactor.Redact(userPrompt);
+            string imageBase64 = hasImage ? Convert.ToBase64String(imagePngBytes) : null;
+
+            string payloadJson;
+            if (format == AiApiFormat.Gemini)
+                payloadJson = BuildGeminiRequestJson(safeSystem, safePrompt, imageBase64);
+            else if (format == AiApiFormat.OpenAiCompatible)
+                payloadJson = BuildOpenAiRequestJson(provider.Model, safeSystem, safePrompt, imageBase64);
+            else
+                payloadJson = BuildRequestJson(provider.Model, safePrompt);
+
+            lastRedactedLog = redactor.Redact(
+                "AI_MULTIMODAL provider=" + (provider.ProviderId ?? "unknown") +
+                " format=" + format +
+                " has_image=" + hasImage +
+                " endpoint=" + endpointUri.AbsoluteUri +
+                " payload_bytes=" + Encoding.UTF8.GetByteCount(payloadJson));
+
+            try
+            {
+                string rawBody = await providerRouter.InvokeAsync(
+                    provider.ToSpec(),
+                    effectiveScope,
+                    dataClasses,
+                    delegate(CancellationToken dispatchToken)
+                    {
+                        return PostJsonAsync(endpointUri, provider, format, payloadJson, dispatchToken);
+                    },
+                    ct).ConfigureAwait(false);
+
+                return ExtractAssistantText(format, rawBody);
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidOperationException(TranslatePolicyOrBudgetError(ex.Message), ex);
+            }
+        }
+
         public async Task<string> SendPromptAsync(
             AiProviderConfig provider,
             MachineScope scope,
@@ -135,7 +217,7 @@ namespace Automation.Infrastructure
                     dataClasses,
                     delegate(CancellationToken dispatchToken)
                     {
-                        return PostJsonAsync(endpointUri, provider, payloadJson, dispatchToken);
+                        return PostJsonAsync(endpointUri, provider, AiApiFormat.LegacyPrompt, payloadJson, dispatchToken);
                     },
                     ct).ConfigureAwait(false);
             }
@@ -148,6 +230,7 @@ namespace Automation.Infrastructure
         private async Task<string> PostJsonAsync(
             Uri endpointUri,
             AiProviderConfig provider,
+            AiApiFormat format,
             string payloadJson,
             CancellationToken ct)
         {
@@ -162,7 +245,12 @@ namespace Automation.Infrastructure
             request.ReadWriteTimeout = timeoutMs;
 
             if (!String.IsNullOrWhiteSpace(provider.ApiKey))
-                request.Headers["Authorization"] = "Bearer " + provider.ApiKey.Trim();
+            {
+                if (format == AiApiFormat.Gemini)
+                    request.Headers["x-goog-api-key"] = provider.ApiKey.Trim();
+                else
+                    request.Headers["Authorization"] = "Bearer " + provider.ApiKey.Trim();
+            }
 
             byte[] bodyBytes = Encoding.UTF8.GetBytes(payloadJson);
             request.ContentLength = bodyBytes.Length;
@@ -195,8 +283,25 @@ namespace Automation.Infrastructure
                     }
                     catch (WebException ex)
                     {
+                        string serverError = "";
                         if (ex.Response != null)
                         {
+                            try
+                            {
+                                using (Stream errStream = ex.Response.GetResponseStream())
+                                {
+                                    if (errStream != null)
+                                    {
+                                        using (var sr = new StreamReader(errStream, Encoding.UTF8))
+                                        {
+                                            string body = sr.ReadToEnd();
+                                            if (body.Length > 300) body = body.Substring(0, 300);
+                                            serverError = body;
+                                        }
+                                    }
+                                }
+                            }
+                            catch { }
                             try { ex.Response.Dispose(); }
                             catch { }
                         }
@@ -207,7 +312,8 @@ namespace Automation.Infrastructure
                         if (linkedCts.IsCancellationRequested)
                             throw new TimeoutException("Yêu cầu gọi API AI vượt quá thời gian chờ cho phép.");
 
-                        string safeDetail = redactor.Redact(ex.Message ?? "Lỗi kết nối HTTP.");
+                        string combined = String.IsNullOrWhiteSpace(serverError) ? (ex.Message ?? "Lỗi kết nối HTTP.") : (ex.Message + " | " + serverError);
+                        string safeDetail = redactor.Redact(combined);
                         lastRedactedLog = redactor.Redact("AI_POST_ERROR provider=" + (provider.ProviderId ?? "unknown") + " detail=" + safeDetail);
                         throw new InvalidOperationException("Gọi API AI thất bại: " + safeDetail);
                     }
@@ -232,6 +338,183 @@ namespace Automation.Infrastructure
                 return "Chính sách Trực tuyến/Ngoại tuyến (OnlinePolicy) từ chối yêu cầu gọi API AI.";
 
             return safe;
+        }
+
+        private static Uri ResolveEndpointUri(AiProviderConfig provider)
+        {
+            string raw = (provider.EndpointUrl ?? "").Trim();
+            // Nếu người dùng chỉ nhập gốc Gemini URL mà chưa nối /models/<model>:generateContent thì tự hoàn thiện.
+            if ((provider.ApiFormat == AiApiFormat.Gemini ||
+                 raw.IndexOf("generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase) >= 0) &&
+                raw.IndexOf(":generateContent", StringComparison.OrdinalIgnoreCase) < 0 &&
+                !String.IsNullOrWhiteSpace(provider.Model))
+            {
+                raw = raw.TrimEnd('/') + "/models/" + provider.Model.Trim() + ":generateContent";
+            }
+
+            Uri endpointUri;
+            if (!Uri.TryCreate(raw, UriKind.Absolute, out endpointUri) ||
+                (endpointUri.Scheme != Uri.UriSchemeHttps &&
+                 !(endpointUri.Scheme == Uri.UriSchemeHttp && endpointUri.IsLoopback)))
+            {
+                throw new ArgumentException("Địa chỉ EndpointUrl của nhà cung cấp AI không hợp lệ (bắt buộc HTTPS; chỉ cho phép HTTP với localhost/loopback).", "provider");
+            }
+            return endpointUri;
+        }
+
+        public static AiApiFormat ResolveApiFormat(AiProviderConfig provider, Uri endpointUri)
+        {
+            if (provider != null && provider.ApiFormat != AiApiFormat.Auto)
+                return provider.ApiFormat;
+            string url = endpointUri != null ? endpointUri.AbsoluteUri : "";
+            if (url.IndexOf("generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                url.IndexOf(":generateContent", StringComparison.OrdinalIgnoreCase) >= 0)
+                return AiApiFormat.Gemini;
+            return AiApiFormat.OpenAiCompatible;
+        }
+
+        public static string BuildGeminiRequestJson(string systemInstruction, string userPrompt, string imageBase64)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{");
+            if (!String.IsNullOrWhiteSpace(systemInstruction))
+            {
+                sb.Append("\"systemInstruction\":{\"parts\":[{\"text\":\"");
+                sb.Append(EscapeJson(systemInstruction));
+                sb.Append("\"}]},");
+            }
+            sb.Append("\"contents\":[{\"role\":\"user\",\"parts\":[");
+            bool first = true;
+            if (!String.IsNullOrWhiteSpace(userPrompt))
+            {
+                sb.Append("{\"text\":\"");
+                sb.Append(EscapeJson(userPrompt));
+                sb.Append("\"}");
+                first = false;
+            }
+            if (!String.IsNullOrWhiteSpace(imageBase64))
+            {
+                if (!first) sb.Append(",");
+                sb.Append("{\"inlineData\":{\"mimeType\":\"image/png\",\"data\":\"");
+                sb.Append(imageBase64);
+                sb.Append("\"}}");
+            }
+            sb.Append("]}],\"generationConfig\":{\"temperature\":0.1}}");
+            return sb.ToString();
+        }
+
+        public static string BuildOpenAiRequestJson(string model, string systemInstruction, string userPrompt, string imageBase64)
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\"model\":\"");
+            sb.Append(EscapeJson(String.IsNullOrWhiteSpace(model) ? "gpt-4o-mini" : model.Trim()));
+            sb.Append("\",\"temperature\":0.1,\"messages\":[");
+            bool firstMsg = true;
+            if (!String.IsNullOrWhiteSpace(systemInstruction))
+            {
+                sb.Append("{\"role\":\"system\",\"content\":\"");
+                sb.Append(EscapeJson(systemInstruction));
+                sb.Append("\"}");
+                firstMsg = false;
+            }
+            if (!firstMsg) sb.Append(",");
+            sb.Append("{\"role\":\"user\",\"content\":");
+            if (!String.IsNullOrWhiteSpace(imageBase64))
+            {
+                sb.Append("[");
+                bool firstPart = true;
+                if (!String.IsNullOrWhiteSpace(userPrompt))
+                {
+                    sb.Append("{\"type\":\"text\",\"text\":\"");
+                    sb.Append(EscapeJson(userPrompt));
+                    sb.Append("\"}");
+                    firstPart = false;
+                }
+                if (!firstPart) sb.Append(",");
+                sb.Append("{\"type\":\"image_url\",\"image_url\":{\"url\":\"data:image/png;base64,");
+                sb.Append(imageBase64);
+                sb.Append("\"}}]");
+            }
+            else
+            {
+                sb.Append("\"");
+                sb.Append(EscapeJson(userPrompt ?? ""));
+                sb.Append("\"");
+            }
+            sb.Append("}]}");
+            return sb.ToString();
+        }
+
+        public static string ExtractAssistantText(AiApiFormat format, string rawBody)
+        {
+            if (String.IsNullOrWhiteSpace(rawBody)) return "";
+            try
+            {
+                var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+                serializer.MaxJsonLength = 16 * 1024 * 1024;
+                var root = serializer.DeserializeObject(rawBody) as System.Collections.Generic.Dictionary<string, object>;
+                if (root == null) return rawBody;
+
+                if (format == AiApiFormat.Gemini)
+                {
+                    object candObj;
+                    if (root.TryGetValue("candidates", out candObj))
+                    {
+                        var cands = candObj as object[];
+                        if (cands != null && cands.Length > 0)
+                        {
+                            var first = cands[0] as System.Collections.Generic.Dictionary<string, object>;
+                            object contentObj;
+                            if (first != null && first.TryGetValue("content", out contentObj))
+                            {
+                                var content = contentObj as System.Collections.Generic.Dictionary<string, object>;
+                                object partsObj;
+                                if (content != null && content.TryGetValue("parts", out partsObj))
+                                {
+                                    var parts = partsObj as object[];
+                                    if (parts != null)
+                                    {
+                                        var sb = new StringBuilder();
+                                        for (int i = 0; i < parts.Length; i++)
+                                        {
+                                            var p = parts[i] as System.Collections.Generic.Dictionary<string, object>;
+                                            object txt;
+                                            if (p != null && p.TryGetValue("text", out txt) && txt != null)
+                                                sb.Append(txt.ToString());
+                                        }
+                                        if (sb.Length > 0) return sb.ToString();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                else if (format == AiApiFormat.OpenAiCompatible)
+                {
+                    object choicesObj;
+                    if (root.TryGetValue("choices", out choicesObj))
+                    {
+                        var choices = choicesObj as object[];
+                        if (choices != null && choices.Length > 0)
+                        {
+                            var first = choices[0] as System.Collections.Generic.Dictionary<string, object>;
+                            object msgObj;
+                            if (first != null && first.TryGetValue("message", out msgObj))
+                            {
+                                var msg = msgObj as System.Collections.Generic.Dictionary<string, object>;
+                                object contentObj;
+                                if (msg != null && msg.TryGetValue("content", out contentObj) && contentObj != null)
+                                    return contentObj.ToString();
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return rawBody;
+            }
+            return rawBody;
         }
 
         private static string BuildRequestJson(string model, string prompt)

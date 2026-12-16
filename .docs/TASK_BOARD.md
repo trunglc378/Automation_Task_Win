@@ -31,3 +31,10 @@ Cập nhật: 2026-12-16 · **136/136 phép kiểm tự động PASS** · Báo c
 - [DONE] P4-01: Rà soát độc lập Multi-Agent, sửa toàn bộ phát hiện bảo mật/vòng đời, chạy hồi quy **136/136 PASS**, phủ hết 31 ca `NotRun` Báo cáo 5 (**66 Pass / 22 Blocked / 0 NotRun**).
 - [DONE] P4-02: Tạo kịch bản đóng gói offline x64 (`tools/package-offline.ps1`), kịch bản Inno Setup x64 (`tools/SATW-Setup.iss`, UTF-8 BOM) và Báo cáo 6 hướng dẫn sử dụng (`.md` & `.docx`).
 - [BLOCKED] P4-03: Biên dịch bộ cài Inno Setup (`.exe`) khi có `iscc`, đóng gói kèm binary `tesseract.exe` + `vie`/`eng` và nghiệm thu 22 ca `Blocked` trên máy Windows sạch ngắt mạng.
+
+## P5 · Tái định hướng AI-Centric MVP (Quan sát → AI Đa phương thức → Extension tự điền & nộp)
+- [DONE] P5-01: Cập nhật tài liệu điều hành cốt lõi (`PROJECT_CONTEXT.md`, `TECHNICAL_DECISIONS.md`, `TASK_BOARD.md`, `IMPLEMENTATION_STATUS.md`) theo TD-05.
+- [DONE] P5-02: Xây dựng lõi thu thập đầu vào (`ScreenCaptureService`: Clipboard text/ảnh, chụp vùng màn hình GDI/PNG) và `OnlineAiHttpClient.SendMultimodalAsync` (Gemini API + OpenAI-compatible JSON).
+- [DONE] P5-03: Xây dựng `LocalBridgeServer` (`127.0.0.1:17890`, xác thực `X-SATW-Token`) và Chrome Extension Manifest V3 (`extensions/satw-chrome-bridge/`) đọc DOM, tự điền đáp án và nộp bài theo `SubmissionGuard`.
+- [DONE] P5-04: Tích hợp tab **M10 · Trợ lý AI & Tự điền** vào `WorkflowsView.xaml` + `StudyAssistantTab.cs` (chọn Suggest/Manual/Auto, AI First/AI Verify/Knowledge Only, xem trước đáp án & gửi lệnh điền).
+- [DONE] P5-05: Bổ sung kiểm thử tích hợp `StudyAssistantMvpChecks.cs`; `build.ps1 -OutputDir bin/Desktop223 -Test` đạt **260/260 PASS** (0 lỗi, 0 cảnh báo).

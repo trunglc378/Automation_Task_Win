@@ -1,6 +1,27 @@
 ﻿# SATW · Ghi và phát nhiều cửa sổ
 
-Bản ngày 16/12/2026. Dựng từ gốc dự án bằng PowerShell 7 với `.\build.ps1 -OutputDir bin/Replay -Test`. Đóng bản đang dùng trước khi mở `.\bin\Replay\Automation.exe` để hai phiên không cùng dùng danh mục.
+## Desktop 2.2.3
+
+Nếu Chrome trả sai vị trí khi tìm toàn trang, SATW tìm lại trong từng đoạn và xác minh vùng chọn. Bản ghi Chọn chữ 2.2.2 vẫn dùng được.
+
+Để tránh kéo nhầm ảnh khi trang thay đổi vị trí, sửa bước Kéo chọn thành Chrome · Chọn văn bản. Nhập đúng cụm chữ, giữ Ctrl+C phía sau. SATW chọn lần xuất hiện đầu tiên qua UI Automation và kiểm tra vùng chọn. Nếu Chrome không cung cấp văn bản, bước sẽ dừng.
+
+## Desktop 2.2.1
+
+Khi Ctrl+C chưa cập nhật clipboard, SATW chờ tối đa 6 giây trên Chrome theo mức Chờ. Nếu bật tự phục hồi, SATW có thể gửi lại Ctrl+C một lần sau 2 giây khi đích vẫn khớp. Nếu vẫn dừng, bôi đen lại đoạn văn trên trang rồi quay về bấm Thử lại. Không bỏ qua nếu còn bước dán.
+
+Đóng bản cũ trước khi mở `Chay-SATW.cmd`. Hai phiên dùng chung danh mục. Build từ gốc dự án với `.\build.ps1 -OutputDir bin/Desktop223 -Test`.
+
+Trong SCR-02, chọn Tự động để SATW chờ Chrome, thử lấy lại tiêu điểm và tìm tab khớp duy nhất theo tiêu đề. Mặc định có 5 lượt thử và 20 giây chờ phục hồi. Có giám sát tắt lượt tự tìm tab, vẫn kích hoạt đích ban đầu. Gỡ lỗi hiện lý do chờ. Ctrl+Shift+F11 dừng phát.
+
+Khi không khớp, SATW hiện bảng xử lý ngay trong SCR-02. Chọn đúng tab rồi bấm Tiếp tục. Dùng tab hiện tại cần bấm hai lần để xác nhận tiêu đề. Nếu thao tác có thể đã gửi, kiểm tra kết quả trước khi Thử lại. Bỏ qua bước có hiệu lực ngay.
+
+### Thử Chrome với dữ liệu mẫu
+
+1. Đóng các tab trùng tên. Bật Ghi liên kết Chrome nếu đồng ý lưu tên hoặc URL liên kết trong quy trình. Không ghi trên trang riêng tư.
+2. Ghi một lần chuyển tab và mở liên kết bài báo. Kiểm tra bước Mở liên kết trước khi phát. Nếu Chrome chưa cung cấp dữ liệu lúc nhả chuột, bước vẫn là Nhấp chuột.
+3. Với bản ghi 44 bước, kiểm tra bước 33. Nếu đúng là liên kết CafeF, có thể sửa loại thành Link và nhập tên chính xác hoặc URL đầy đủ nếu Chrome cung cấp. Không suy ra URL từ tọa độ. Chạy từ đầu để Ctrl+C cập nhật clipboard trước Ctrl+V.
+4. Phát một lượt, kiểm tra đúng bài và đúng tab. Nếu liên kết trùng, bị ẩn hoặc đã đổi, cuộn đến liên kết và kiểm tra lại. SATW không tự nhấp tọa độ thay thế khi bước Link thất bại.
 
 ## Thử có kiểm soát
 

@@ -155,7 +155,7 @@ namespace Automation.Infrastructure
         public void Restore() { if(Alive() && IsIconic(Handle)) ShowWindowAsync(Handle,9); }
         public static string Fingerprint(string process,string title)
         {
-            // Never persist the browser title or URL. A changed tab must be verified before input.
+            // Window identity stores only a hash. A changed tab must be verified before input.
             string key=process.ToUpperInvariant()+"\n"+(title??"").Trim();
             using(var hash=SHA256.Create()) return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(key)));
         }

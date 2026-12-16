@@ -131,6 +131,7 @@ namespace Automation.Bootstrap
             BindDocumentTab();
             BindKnowledgeTab();
             BindBackupTab();
+            BindStudyAssistantTab();
             CheckUnfinishedRunRecovery();
 
             view.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
@@ -149,6 +150,7 @@ namespace Automation.Bootstrap
                 EndCapture();
                 try { globalHook.Dispose(); }
                 catch (Exception) { }
+                DisposeStudyBridge();
                 if (workflowRecorder.IsRecording) workflowRecorder.Stop();
                 ReleaseActiveLease();
             };
@@ -249,6 +251,7 @@ namespace Automation.Bootstrap
                 }
             };
 
+            Btn("PauseReplayButton").Click += delegate { pauseRequested=true; };
             Btn("StopReplay").Click += delegate { if(replayStop!=null) replayStop.Cancel(); };
             Btn("ReplayFromStep").Click += async delegate
             {

@@ -29,3 +29,14 @@
   3. `OnlineAiHttpClient` dùng `HttpWebRequest` tích hợp chặt `OnlinePolicy` + `ProviderRouter` + `SensitiveLogRedactor`, bắt buộc `https://` (chỉ cho phép `http://` với loopback) và dùng `CancellationTokenSource.CancelAfter` đảm bảo timeout async thực sự có hiệu lực.
   4. Chuẩn bị sẵn `tools/SATW-Setup.iss` (UTF-8 BOM, x64) và `OpenRpaCliAdapter` (out-of-process) để khi máy có `iscc` / `OpenRPA.exe` / `tesseract.exe` là có thể biên dịch bộ cài `.exe` và vận hành ngay.
 - **Cách quay lui**: Gỡ `/win32manifest:` trong `build.ps1` hoặc thay adapter bằng bản triển khai khác qua giao diện `IWorkflowAdapter`/`IOcrEngine`.
+
+## TD-05 · Tái định hướng lõi Quan sát → AI Đa phương thức → Thực thi 2 tầng (2026-12-16)
+- **Bối cảnh**: Hướng phát triển SCR-02 theo tọa độ cứng (Desktop 2.1–2.2.3) dễ vỡ khi trang web thay đổi bố cục/cuộn trang và chưa giải quyết được bài toán cốt lõi: người dùng copy/chụp ảnh/đọc bài tập → gửi AI giải → tự động điền kết quả & nộp bài (Auto) hoặc dừng chờ kiểm tra (Manual).
+- **Quyết định**:
+  1. **Quan sát đa nguồn (Observe)**: Hỗ trợ 3 nguồn đầu vào trên cùng luồng M10: (a) Clipboard (văn bản & ảnh), (b) Chụp vùng màn hình / toàn cửa sổ bằng Win32 GDI + `PngBitmapEncoder` (không cần thư viện ngoài), (c) Đọc cấu trúc câu hỏi & phương án trực tiếp từ DOM qua Chrome Extension cục bộ.
+  2. **AI Đa phương thức (Think)**: Mở rộng M08 (`OnlineAiHttpClient` + `StudyAiService`) hỗ trợ cả **Gemini API** (`generateContent` với `inlineData` ảnh PNG base64) và **OpenAI-compatible** (`/chat/completions` với `image_url` data URI), ép đầu ra JSON cấu trúc (danh sách câu hỏi, đáp án, giải thích, độ tin cậy) và kiểm soát chặt quyền `DataClass.Text` / `DataClass.Image` qua `OnlinePolicy`. Giữ tùy chọn Web AI dự phòng.
+  3. **Thực thi 2 tầng (Act)**:
+     - **Tầng 1 (Web Chrome/Edge)**: Bộ cầu nối `LocalBridgeServer` (`HttpListener` chỉ lắng nghe `http://127.0.0.1:<port>/` kèm token phiên cục bộ) kết nối với **Chrome Extension Manifest V3** (`extensions/satw-chrome-bridge/`) nạp trực tiếp vào trình duyệt Chrome bình thường đang đăng nhập sẵn. Extension đọc DOM câu hỏi/phương án, tự điền radio/checkbox/input/textarea theo nội dung văn bản (không phụ thuộc vị trí A/B/C/D hay tọa độ), và chỉ bấm nộp khi nhận lệnh đã qua `SubmissionGuard`.
+     - **Tầng 2 (Desktop)**: Dùng `WindowsTargetProbe` + UI Automation + gửi phím/dán văn bản khi đích là ứng dụng Windows.
+  4. **An toàn & Vai trò Macro**: Giữ 3 chế độ `Suggest` / `Manual` / `Auto` + đối chiếu `KnowledgeStore` (M07). SCR-02 Macro giữ nguyên làm công cụ phụ trợ cho tác vụ lặp cố định.
+- **Cách quay lui**: Tắt `LocalBridgeServer` hoặc gỡ Chrome Extension; toàn bộ lõi offline và Macro SCR-02 vẫn hoạt động độc lập.
