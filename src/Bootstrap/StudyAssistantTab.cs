@@ -44,14 +44,14 @@ namespace Automation.Bootstrap
                         String.IsNullOrWhiteSpace(endpointInput.Text))
                         endpointInput.Text = "https://generativelanguage.googleapis.com/v1beta";
                     if (modelInput.Text == "gpt-4o-mini" || String.IsNullOrWhiteSpace(modelInput.Text))
-                        modelInput.Text = "gemini-2.5-flash";
+                        modelInput.Text = "gemini-3.5-flash-lite";
                 }
                 else
                 {
                     if (endpointInput.Text.IndexOf("generativelanguage.googleapis.com", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         String.IsNullOrWhiteSpace(endpointInput.Text))
                         endpointInput.Text = "https://api.openai.com/v1/chat/completions";
-                    if (modelInput.Text == "gemini-2.5-flash" || String.IsNullOrWhiteSpace(modelInput.Text))
+                    if (modelInput.Text == "gemini-3.5-flash-lite" || modelInput.Text == "gemini-2.5-flash" || String.IsNullOrWhiteSpace(modelInput.Text))
                         modelInput.Text = "gpt-4o-mini";
                 }
             };

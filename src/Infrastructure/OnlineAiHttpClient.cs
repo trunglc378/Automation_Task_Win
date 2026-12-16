@@ -234,89 +234,116 @@ namespace Automation.Infrastructure
             string payloadJson,
             CancellationToken ct)
         {
-            ct.ThrowIfCancellationRequested();
-
-            int timeoutMs = provider.TimeoutMs > 0 ? provider.TimeoutMs : DefaultTimeoutMs;
-            HttpWebRequest request = (HttpWebRequest)WebRequest.Create(endpointUri);
-            request.Method = "POST";
-            request.ContentType = "application/json; charset=utf-8";
-            request.Accept = "application/json";
-            request.Timeout = timeoutMs;
-            request.ReadWriteTimeout = timeoutMs;
-
-            if (!String.IsNullOrWhiteSpace(provider.ApiKey))
+            const int maxTransientRetries = 2;
+            for (int attempt = 0; ; attempt++)
             {
-                if (format == AiApiFormat.Gemini)
-                    request.Headers["x-goog-api-key"] = provider.ApiKey.Trim();
-                else
-                    request.Headers["Authorization"] = "Bearer " + provider.ApiKey.Trim();
-            }
+                ct.ThrowIfCancellationRequested();
 
-            byte[] bodyBytes = Encoding.UTF8.GetBytes(payloadJson);
-            request.ContentLength = bodyBytes.Length;
+                int timeoutMs = provider.TimeoutMs > 0 ? provider.TimeoutMs : DefaultTimeoutMs;
+                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(endpointUri);
+                request.Method = "POST";
+                request.ContentType = "application/json; charset=utf-8";
+                request.Accept = "application/json";
+                request.Timeout = timeoutMs;
+                request.ReadWriteTimeout = timeoutMs;
 
-            using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
-            {
-                linkedCts.CancelAfter(timeoutMs);
-                using (linkedCts.Token.Register(delegate
+                if (!String.IsNullOrWhiteSpace(provider.ApiKey))
                 {
-                    try { request.Abort(); }
-                    catch { }
-                }))
+                    if (format == AiApiFormat.Gemini)
+                        request.Headers["x-goog-api-key"] = provider.ApiKey.Trim();
+                    else
+                        request.Headers["Authorization"] = "Bearer " + provider.ApiKey.Trim();
+                }
+
+                byte[] bodyBytes = Encoding.UTF8.GetBytes(payloadJson);
+                request.ContentLength = bodyBytes.Length;
+
+                bool shouldRetry = false;
+                using (var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
                 {
-                    try
+                    linkedCts.CancelAfter(timeoutMs);
+                    using (linkedCts.Token.Register(delegate
                     {
-                        using (Stream reqStream = await request.GetRequestStreamAsync().ConfigureAwait(false))
+                        try { request.Abort(); }
+                        catch { }
+                    }))
+                    {
+                        try
                         {
-                            await reqStream.WriteAsync(bodyBytes, 0, bodyBytes.Length, linkedCts.Token).ConfigureAwait(false);
-                        }
-
-                        using (WebResponse response = await request.GetResponseAsync().ConfigureAwait(false))
-                        using (Stream respStream = response.GetResponseStream())
-                        {
-                            if (respStream == null) return "";
-                            using (var reader = new StreamReader(respStream, Encoding.UTF8))
+                            using (Stream reqStream = await request.GetRequestStreamAsync().ConfigureAwait(false))
                             {
-                                return await reader.ReadToEndAsync().ConfigureAwait(false);
+                                await reqStream.WriteAsync(bodyBytes, 0, bodyBytes.Length, linkedCts.Token).ConfigureAwait(false);
+                            }
+
+                            using (WebResponse response = await request.GetResponseAsync().ConfigureAwait(false))
+                            using (Stream respStream = response.GetResponseStream())
+                            {
+                                if (respStream == null) return "";
+                                using (var reader = new StreamReader(respStream, Encoding.UTF8))
+                                {
+                                    return await reader.ReadToEndAsync().ConfigureAwait(false);
+                                }
                             }
                         }
-                    }
-                    catch (WebException ex)
-                    {
-                        string serverError = "";
-                        if (ex.Response != null)
+                        catch (WebException ex)
                         {
-                            try
+                            int statusCode = 0;
+                            string serverError = "";
+                            if (ex.Response != null)
                             {
-                                using (Stream errStream = ex.Response.GetResponseStream())
+                                var httpResp = ex.Response as HttpWebResponse;
+                                if (httpResp != null) statusCode = (int)httpResp.StatusCode;
+                                try
                                 {
-                                    if (errStream != null)
+                                    using (Stream errStream = ex.Response.GetResponseStream())
                                     {
-                                        using (var sr = new StreamReader(errStream, Encoding.UTF8))
+                                        if (errStream != null)
                                         {
-                                            string body = sr.ReadToEnd();
-                                            if (body.Length > 300) body = body.Substring(0, 300);
-                                            serverError = body;
+                                            using (var sr = new StreamReader(errStream, Encoding.UTF8))
+                                            {
+                                                string body = sr.ReadToEnd();
+                                                if (body.Length > 300) body = body.Substring(0, 300);
+                                                serverError = body;
+                                            }
                                         }
                                     }
                                 }
+                                catch { }
+                                try { ex.Response.Dispose(); }
+                                catch { }
                             }
-                            catch { }
-                            try { ex.Response.Dispose(); }
-                            catch { }
+
+                            if (ct.IsCancellationRequested)
+                                throw new OperationCanceledException("Yêu cầu gọi API AI đã bị hủy.", ct);
+
+                            if (linkedCts.IsCancellationRequested)
+                                throw new TimeoutException("Yêu cầu gọi API AI vượt quá thời gian chờ cho phép.");
+
+                            if (statusCode == 503 && attempt < maxTransientRetries)
+                            {
+                                shouldRetry = true;
+                            }
+                            else
+                            {
+                                string combined = String.IsNullOrWhiteSpace(serverError) ? (ex.Message ?? "Lỗi kết nối HTTP.") : (ex.Message + " | " + serverError);
+                                string safeDetail = redactor.Redact(combined);
+                                lastRedactedLog = redactor.Redact("AI_POST_ERROR provider=" + (provider.ProviderId ?? "unknown") + " status=" + statusCode + " detail=" + safeDetail);
+                                if (statusCode == 503)
+                                    throw new InvalidOperationException("Máy chủ AI đang quá tải tạm thời (503) sau " + (attempt + 1) + " lần thử. Vui lòng thử lại sau vài giây hoặc đổi model khác.");
+                                if (statusCode == 402)
+                                    throw new InvalidOperationException("Tài khoản API AI đã hết số dư trả trước (402 Payment Required). Hãy kiểm tra hạn mức hoặc đổi API Key khác.");
+                                if (statusCode == 429)
+                                    throw new InvalidOperationException("Đã chạm giới hạn lượt gọi miễn phí (429 Too Many Requests). Vui lòng đợi một lát hoặc chuyển sang thao tác thủ công.");
+                                throw new InvalidOperationException("Gọi API AI thất bại: " + safeDetail);
+                            }
                         }
-
-                        if (ct.IsCancellationRequested)
-                            throw new OperationCanceledException("Yêu cầu gọi API AI đã bị hủy.", ct);
-
-                        if (linkedCts.IsCancellationRequested)
-                            throw new TimeoutException("Yêu cầu gọi API AI vượt quá thời gian chờ cho phép.");
-
-                        string combined = String.IsNullOrWhiteSpace(serverError) ? (ex.Message ?? "Lỗi kết nối HTTP.") : (ex.Message + " | " + serverError);
-                        string safeDetail = redactor.Redact(combined);
-                        lastRedactedLog = redactor.Redact("AI_POST_ERROR provider=" + (provider.ProviderId ?? "unknown") + " detail=" + safeDetail);
-                        throw new InvalidOperationException("Gọi API AI thất bại: " + safeDetail);
                     }
+                }
+
+                if (shouldRetry)
+                {
+                    await Task.Delay(1500 * (attempt + 1), ct).ConfigureAwait(false);
+                    continue;
                 }
             }
         }
