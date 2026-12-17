@@ -118,3 +118,39 @@ Xác minh chỉ đọc bản ghi 241 bước. Đích là Program Manager. Kích 
   - `src/Presentation/Views/WorkflowsView.xaml`, `src/Bootstrap/StudyAssistantTab.cs`, `src/Bootstrap/App.xaml.cs`: thêm tab **M10 · Trợ lý AI & Tự điền**.
 - **Kiểm chứng**: `.\build.ps1 -OutputDir bin/Desktop223 -Test` → **260/260 PASS** (0 lỗi, 0 cảnh báo), bao gồm 27 phép kiểm mới trong `tests/Integration/StudyAssistantMvpChecks.cs`.
 - **Phần chưa kiểm chứng**: Chưa chạy thử thủ công trên trình duyệt Chrome thật với khóa API Gemini/OpenAI thật.
+
+## 17/12/2026 · Sửa luồng đọc DOM/điền đáp án Chrome Bridge (lỗi điền 0/13)
+
+- **Hiện tượng**: M10 báo `Chrome báo cáo: đã điền 0/13 câu.`; popup Extension báo không tìm thấy câu hỏi trắc nghiệm trên trang bài tập `binhdinhocvusocand.mobifone.vn/e-learning/...`.
+- **Nguyên nhân chính trong mã**:
+  - `content.js` cũ chỉ dò vài selector cố định, yêu cầu control radio/checkbox phải hiện (`isVisible`) nên bỏ qua input bị ẩn bằng CSS, component `role="radio"/"checkbox"` hoặc option dựng bằng `div/li` class; không quét open shadow DOM; fallback `form/body` không map được câu hỏi.
+  - Popup cũ chỉ gửi message tới top frame và `SATW_FILL` không tách/ánh xạ câu hỏi theo từng iframe; nếu bài tập nằm trong iframe hoặc SPA render lại, `questionId` lệch/không còn khối câu hỏi.
+  - Kiểm tra CAPTCHA cũ dò cả chữ `recaptcha/hcaptcha` trong văn bản trang nên có thể chặn nhầm trang chỉ có dòng chân trang; đồng thời tìm nút nộp quá rộng (chữ `gửi`/`input[type=submit]` bất kỳ) có nguy cơ bấm nhầm nút ngoài bài thi.
+- **Thay đổi**:
+  - `extensions/satw-chrome-bridge/content.js`: viết lại bộ trích xuất theo control thực tế (label/input ẩn, `role="radio"/"checkbox"`, option class, text/textarea/contenteditable, shadow DOM), sắp thứ tự theo cây DOM/shadow, lọc input tìm kiếm/đăng nhập/thanh điều hướng; điền theo điểm khớp nội dung đáp án (không theo A/B/C/D), bỏ chọn checkbox sai, ưu tiên khớp câu hỏi theo nội dung rồi mới fallback `qid`; kiểm tra CAPTCHA theo iframe/widget thực; nút nộp chỉ khớp nhãn nộp bài chặt chẽ, bỏ qua nút trong header/nav và form đăng nhập.
+  - `extensions/satw-chrome-bridge/popup.js`: đọc DOM bằng `scripting.executeScript` trên mọi frame, gộp câu hỏi theo thứ tự frame, ánh xạ lại câu hỏi khi fill theo nội dung + `qid`, chặn CAPTCHA nếu bất kỳ frame nào phát hiện, chỉ cho Auto nộp khi mọi câu của trang được ánh xạ đầy đủ trong đúng một frame.
+  - `extensions/satw-chrome-bridge/manifest.json`: bật `all_frames`, `match_about_blank` và host permission http/https để đọc/điền được iframe khác origin.
+  - `extensions/satw-chrome-bridge/README.md`: bổ sung bước Reload Extension và tải lại trang sau cập nhật.
+- **Giữ nguyên an toàn**: `LocalBridgeServer` chỉ `127.0.0.1` + `X-SATW-Token`; Offline mặc định/`OnlinePolicy`, `DesktopLease`, `TargetGuard`, `SubmissionGuard` không đổi; Auto chỉ nộp khi mode `Auto` + `allowSubmit=true` + điền đủ tất cả câu + đúng một frame; Manual dừng chờ kiểm tra; chặn CAPTCHA; không lưu mật khẩu.
+- **Kiểm chứng**:
+  - `node --check` cho `content.js`/`popup.js`: PASS; `manifest.json` parse JSON: PASS.
+  - Bộ thử DOM tổng hợp chạy bằng Chrome headless (`tests` tạm ngoài repo): trích xuất đúng 6/6 câu gồm radio ẩn, `role="radio"`, option class, checkbox nhiều đáp án, text input, shadow DOM; bỏ qua input tìm kiếm/đăng nhập; điền Manual đúng 6/6 (bỏ checkbox sai, nhập text, chọn radio/role/custom/shadow); Auto chỉ bấm nút `Nộp bài` của bài thi (không bấm nút `Gửi` header hay `Đăng nhập`); dòng chân trang nhắc reCAPTCHA không chặn nhầm, iframe CAPTCHA bị chặn điền (`filledCount=0`, có `blockedReason`).
+  - `.\build.ps1 -Test` → **260/260 PASS**, exit code 0.
+- **Phần chưa kiểm chứng**: Không truy cập được tên miền `binhdinhocvusocand.mobifone.vn` từ môi trường hiện tại (DNS không phân giải) nên chưa thử trên DOM thật của trang này. Cảnh báo chuyển tab trên trang là cơ chế giám sát focus/visibility của chính trang; Extension không can thiệp/vượt cơ chế đó — cần đóng cảnh báo/tải lại trang, giữ tab bài tập làm việc và tránh chuyển tab/cửa sổ khi đang đọc/điền. Nếu trang dùng canvas hoặc lớp phủ chặn DOM thì cần kiểm tra thêm DOM thực tế.
+
+## 17/12/2026 · Sửa nhận diện CAPTCHA sai (chặn nhầm reCAPTCHA ẩn/badge v3)
+
+- **Hiện tượng**: Extension báo `Phát hiện cổng xác minh chống bot (CAPTCHA) trên trang — dừng tự động theo quy tắc an toàn.` và không đọc/điền câu hỏi, trong khi trang chỉ gắn reCAPTCHA v3/ẩn (badge góc màn hình) hoặc nhúng iframe reCAPTCHA ẩn, không có cổng xác minh người dùng phải bấm.
+- **Nguyên nhân**: `hasAccessRestriction()` trong `content.js` chặn mọi `iframe` có `src`/`title`/`name`/`id` chứa `recaptcha|hcaptcha|turnstile|cf-chl` mà không kiểm tra kích thước hiển thị, không phân biệt cấu hình `invisible`/badge, và chặn mọi phần tử khớp `.g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey]` chỉ với `isVisible` (badge reCAPTCHA v3 hiển thị 256×60 vẫn bị coi là CAPTCHA).
+- **Thay đổi** (`extensions/satw-chrome-bridge/content.js`):
+  - Chỉ chặn CAPTCHA khi iframe/widget thực sự hiển thị với kích thước có ý nghĩa (`>= 40×30` cho iframe, `>= 30×20` cho widget).
+  - Bỏ qua iframe/widget cấu hình `data-size="invisible"`, `data-appearance="invisible"/"interaction-only"`, query `size=invisible`, hoặc nằm trong badge (`grecaptcha-badge`/`hcaptcha-badge`/`captcha-badge`).
+  - Vẫn chặn reCAPTCHA v2 checkbox hiển thị, challenge `bframe`, hCaptcha hiển thị, Turnstile hiển thị và trang challenge Cloudflare; gọi `invalidateRoots()` đầu hàm để không dùng cache DOM cũ.
+  - Giữ nguyên mọi quy tắc an toàn khác (Auto chỉ nộp khi đủ điều kiện, Manual dừng chờ kiểm tra, không vượt CAPTCHA thật).
+  - `extensions/satw-chrome-bridge/README.md`: ghi rõ badge/invisible reCAPTCHA không bị coi là CAPTCHA cần dừng.
+- **Kiểm chứng**:
+  - `node --check` cho `content.js`/`popup.js`: PASS.
+  - Fixture Chrome headless cho nhận diện CAPTCHA: `recaptcha_v3_badge`, `recaptcha_invisible_anchor_no_badge_class`, `recaptcha_invisible_widget_data_attr`, `recaptcha_hidden_iframe`, `hcaptcha_invisible_widget`, `turnstile_invisible_widget`, `footer_text_only` → **OK**; `recaptcha_v2_checkbox_visible`, `recaptcha_challenge_bframe_visible`, `recaptcha_v2_widget_visible`, `hcaptcha_visible`, `turnstile_visible`, `cloudflare_full_challenge_visible` → **BLOCKED**.
+  - Chạy lại fixture bài tập cũ: trích xuất 6/6 câu, fill Manual 6/6 như trước.
+  - `.\build.ps1 -Test` → **260/260 PASS**, exit code 0.
+- **Phần chưa kiểm chứng**: Vẫn chưa truy cập được trang `binhdinhocvusocand.mobifone.vn` thật từ môi trường hiện tại để xác nhận chính xác loại CAPTCHA/iframe trang đang dùng; nếu sau khi Reload Extension vẫn bị báo CAPTCHA, cần kiểm tra trong DevTools (F12) xem iframe/widget nào đang hiển thị kích thước thực tế.
