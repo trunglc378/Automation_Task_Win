@@ -45,6 +45,7 @@
        <ComboBoxItem Content="Một cửa sổ"/>
        <ComboBoxItem Content="Nhiều cửa sổ"/>
       </ComboBox>
+      <CheckBox x:Name="AutoApproveWindows" Content="Tự động ghi mọi cửa sổ (trừ SATW)" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="Khi bật ở chế độ Linh hoạt, tự động cho phép ghi mọi cửa sổ khác SATW mà không cần bấm popup từng cửa sổ. Vẫn bỏ qua ô mật khẩu/nhạy cảm."/>
       <CheckBox x:Name="ShowPointer" Content="Con trỏ đen và tọa độ" IsChecked="True" VerticalAlignment="Center" Margin="12,0,0,0"/>
       <CheckBox x:Name="CaptureLinks" Content="Ghi liên kết Chrome" VerticalAlignment="Center" Margin="12,0,0,0" ToolTip="Lưu URL hoặc tên liên kết nếu nhận diện kịp khi nhấn chuột. Có thể chứa thông tin riêng tư."/>
       <ComboBox x:Name="RecoveryMode" SelectedIndex="0" Width="145" Margin="12,0,0,0" ToolTip="Tự động thử phục hồi. Có giám sát chỉ chờ bạn chọn đúng tab. Gỡ lỗi hiển thị lý do khi tự thử.">

@@ -225,6 +225,21 @@ namespace Automation.Infrastructure
         private static extern bool NativeSetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
+        private static extern bool BringWindowToTop(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        [DllImport("user32.dll")]
+        private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
+        [DllImport("user32.dll")]
         private static extern IntPtr OpenInputDesktop(uint dwFlags, bool fInherit, uint dwDesiredAccess);
 
         [DllImport("user32.dll")]
@@ -235,7 +250,29 @@ namespace Automation.Infrastructure
         public bool SetForegroundWindow(IntPtr hWnd)
         {
             if (hWnd == IntPtr.Zero) return false;
-            return NativeSetForegroundWindow(hWnd);
+            if (NativeSetForegroundWindow(hWnd)) return true;
+
+            IntPtr fg = GetForegroundWindow();
+            uint pid;
+            uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out pid) : 0;
+            uint targetThread = GetWindowThreadProcessId(hWnd, out pid);
+            uint currentThread = GetCurrentThreadId();
+            bool attachedFg = false;
+            bool attachedTarget = false;
+            try
+            {
+                if (fgThread != 0 && fgThread != currentThread)
+                    attachedFg = AttachThreadInput(currentThread, fgThread, true);
+                if (targetThread != 0 && targetThread != currentThread && targetThread != fgThread)
+                    attachedTarget = AttachThreadInput(currentThread, targetThread, true);
+                BringWindowToTop(hWnd);
+                return NativeSetForegroundWindow(hWnd);
+            }
+            finally
+            {
+                if (attachedTarget) AttachThreadInput(currentThread, targetThread, false);
+                if (attachedFg) AttachThreadInput(currentThread, fgThread, false);
+            }
         }
 
         public bool ClickAt(int x, int y)

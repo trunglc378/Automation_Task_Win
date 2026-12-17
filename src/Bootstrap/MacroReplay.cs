@@ -289,6 +289,7 @@ namespace Automation.Bootstrap
                         {
                             bool sent=false;
                             string reason;
+                            System.Collections.Generic.IReadOnlyList<MacroWindow> choices=null;
                             try
                             {
                                 if(badge!=null) badge.Progress=(indices[i]+1)+"/"+workflow.Steps.Count;
@@ -318,6 +319,8 @@ namespace Automation.Bootstrap
                                         try { target=MacroWindow.Resolve(expected.Keys,expected)[name]; }
                                         catch(InvalidOperationException)
                                         {
+                                            var all=MacroWindow.FindCandidates(name);
+                                            if(all.Count>1) { choices=all; throw; }
                                             if(!chrome || probe>=attempts || launch.ElapsedMilliseconds>=seconds*1000) throw;
                                         }
                                         if(target==null)
@@ -348,7 +351,7 @@ namespace Automation.Bootstrap
                                 if(!known.Any(w=>w.Handle==target.Handle)) known.Add(target);
                                 targets[step.Target.Application]=target;
                                 ct.ThrowIfCancellationRequested();
-                                if(!target.Focused() || target.CurrentStamp()!=stamp)
+                                if(!target.Focused() || !target.MatchesStamp(stamp))
                                     throw new InvalidOperationException("Đích vừa thay đổi. Kiểm tra lại cửa sổ.");
                                 if(selecting)
                                 {
@@ -382,11 +385,11 @@ namespace Automation.Bootstrap
                                             throw new InvalidOperationException("Điểm kéo nằm trên ảnh. Dừng và sửa bước này thành Chrome · Chọn văn bản, nhập cụm chữ cần sao chép.");
                                         CheckPause();
                                     }
-                                    await inputAdapter.PointerAsync(target,value,stamp,()=>sent=true,ct);
+                                    await inputAdapter.PointerAsync(target,value,target.CurrentStamp(),()=>sent=true,ct);
                                 }
                                 else
                                 {
-                                    if(WindowsGlobalInputHook.IsSensitiveContext(target.Handle,target.Caption()) || !target.Focused() || target.CurrentStamp()!=stamp)
+                                    if(WindowsGlobalInputHook.IsSensitiveContext(target.Handle,target.Caption()) || !target.Focused() || !target.MatchesStamp(stamp))
                                         throw new InvalidOperationException("Không xác nhận được ô nhập an toàn.");
                                     if(kind=="Text")
                                     {
@@ -437,7 +440,7 @@ namespace Automation.Bootstrap
                                 }
                                 pauseReason=reason;
                                 status.Text=progress+" · Đã tạm dừng.";
-                                bool canBind=!sent && target!=null && target.IsChrome && target.Alive() && target.CurrentStamp()!=stamp
+                                bool canBind=!sent && target!=null && target.Alive() && !target.MatchesStamp(stamp)
                                     && value!="Ctrl+W" && !TabPlan.NewTab(recorded);
                                 RestoreReplayWindow();
                                 Decision decision;
@@ -445,11 +448,25 @@ namespace Automation.Bootstrap
                                 bool desktop=!sent && kind=="Mouse" && target!=null && target.IsDesktop(stamp);
                                 pauseRequested=false;
                                 Btn("PauseReplayButton").IsEnabled=false;
-                                try { decision=await PauseReplay(progress,reason,sent,ct,canBind?target:null,desktop,sent && kind=="Key" && value=="Ctrl+C"); }
+                                try { decision=await PauseReplayWithChoices(progress,reason,sent,ct,canBind?target:null,desktop,sent && kind=="Key" && value=="Ctrl+C",choices); }
                                 finally
                                 {
                                     Btn("PauseReplayButton").IsEnabled=true;
                                     if(badge!=null && !ct.IsCancellationRequested) badge.Show();
+                                }
+                                if(decision==Decision.PickWindow && pickedWindow!=null)
+                                {
+                                    target=pickedWindow;
+                                    targets[step.Target.Application]=target;
+                                    if(!known.Any(w=>w.Handle==target.Handle)) known.Add(target);
+                                    if(!target.MatchesStamp(stamp))
+                                    {
+                                        originalStamp=recorded;
+                                        confirmedApp=step.Target.Application;
+                                        stamp=confirmedStamp=target.CurrentStamp();
+                                    }
+                                    pickedWindow=null;
+                                    decision=Decision.Resume;
                                 }
                                 if(decision==Decision.Desktop)
                                 {

@@ -41,35 +41,54 @@ namespace Automation.Infrastructure
         {
             var result=new Dictionary<string,MacroWindow>(StringComparer.OrdinalIgnoreCase);
             var used=new HashSet<IntPtr>();
-            var probe=new WindowsTargetProbe();
-            int own=Process.GetCurrentProcess().Id;
             foreach(string raw in names)
             {
                 string name=(raw??"").Trim();
                 if(name.Length==0) throw new InvalidOperationException("Cần nhập tên từng cửa sổ.");
                 if(result.ContainsKey(name)) continue;
-                var candidates=new List<MacroWindow>();
-                string process=ProcessAlias(name);
-                foreach(var w in probe.FindMatchingWindows(process==null?name:""))
-                {
-                    if(w.ProcessId==own) continue;
-                    string app;
-                    try { using(var proc=Process.GetProcessById(w.ProcessId)) app=proc.ProcessName; }
-                    catch(ArgumentException) { continue; }
-                    if(process!=null && !String.Equals(process,app,StringComparison.OrdinalIgnoreCase)) continue;
-                    if(name.Equals("Chrome",StringComparison.OrdinalIgnoreCase) && !app.Equals("chrome",StringComparison.OrdinalIgnoreCase)) continue;
-                    if(name.Equals("Word",StringComparison.OrdinalIgnoreCase) && !app.Equals("winword",StringComparison.OrdinalIgnoreCase)) continue;
-                    candidates.Add(new MacroWindow { Name=name, Handle=w.Handle, Pid=w.ProcessId, ProcessName=app });
-                }
+                var candidates=FindCandidates(name);
                 string stamp;
                 if(candidates.Count>1 && expected!=null && expected.TryGetValue(name,out stamp))
-                    candidates.RemoveAll(w=>w.CurrentStamp()!=stamp);
+                    candidates.RemoveAll(w=>!w.MatchesStamp(stamp));
                 if(candidates.Count>1) throw new InvalidOperationException("Nhiều cửa sổ cùng khớp "+name+". Chỉ giữ một cửa sổ khớp rồi thử lại.");
                 var match=candidates.Count==1 ? candidates[0] : null;
                 if(match==null || !used.Add(match.Handle)) throw new InvalidOperationException("Không tìm thấy cửa sổ riêng cho "+name+". Hãy mở và kiểm tra lại tên.");
                 result.Add(name,match);
             }
             return result;
+        }
+
+        public static List<MacroWindow> FindCandidates(string rawName)
+        {
+            string name=(rawName??"").Trim();
+            var candidates=new List<MacroWindow>();
+            if(name.Length==0) return candidates;
+            var probe=new WindowsTargetProbe();
+            int own=Process.GetCurrentProcess().Id;
+            string process=ProcessAlias(name);
+            string knownAlias=KnownProcessName(name);
+            string filterProcess=process??knownAlias;
+            foreach(var w in probe.FindMatchingWindows(filterProcess==null?name:""))
+            {
+                if(w.ProcessId==own) continue;
+                string app;
+                try { using(var proc=Process.GetProcessById(w.ProcessId)) app=proc.ProcessName; }
+                catch(ArgumentException) { continue; }
+                if(filterProcess!=null && !String.Equals(filterProcess,app,StringComparison.OrdinalIgnoreCase)) continue;
+                candidates.Add(new MacroWindow { Name=name, Handle=w.Handle, Pid=w.ProcessId, ProcessName=app });
+            }
+            return candidates;
+        }
+
+        private static string KnownProcessName(string name)
+        {
+            if(name.Equals("Chrome",StringComparison.OrdinalIgnoreCase)) return "chrome";
+            if(name.Equals("Edge",StringComparison.OrdinalIgnoreCase)) return "msedge";
+            if(name.Equals("Word",StringComparison.OrdinalIgnoreCase)) return "winword";
+            if(name.Equals("Excel",StringComparison.OrdinalIgnoreCase)) return "excel";
+            if(name.Equals("PowerPoint",StringComparison.OrdinalIgnoreCase)) return "powerpnt";
+            if(name.Equals("Notepad",StringComparison.OrdinalIgnoreCase)) return "notepad";
+            return null;
         }
         public static string ProcessAlias(string name)
         {
@@ -159,7 +178,29 @@ namespace Automation.Infrastructure
             string key=process.ToUpperInvariant()+"\n"+(title??"").Trim();
             using(var hash=SHA256.Create()) return Convert.ToBase64String(hash.ComputeHash(Encoding.UTF8.GetBytes(key)));
         }
+        public static string NormalizeTitle(string title)
+        {
+            string s=(title??"").Trim();
+            while(s.StartsWith("*",StringComparison.Ordinal) || s.StartsWith("\u25CF",StringComparison.Ordinal))
+                s=s.Substring(1).TrimStart();
+            s=System.Text.RegularExpressions.Regex.Replace(s,@"^\(\d+\+?\)\s*","");
+            string[] suffixes=new[] { " - Saved", " - Đã lưu", " - Compatibility Mode", " [Compatibility Mode]" };
+            foreach(string suf in suffixes)
+            {
+                if(s.EndsWith(suf,StringComparison.OrdinalIgnoreCase))
+                    s=s.Substring(0,s.Length-suf.Length).TrimEnd();
+            }
+            return System.Text.RegularExpressions.Regex.Replace(s,@"\s+"," ").Trim();
+        }
         public string CurrentStamp() { return Fingerprint(ProcessName,Caption()); }
+        public bool MatchesStamp(string stamp)
+        {
+            if(String.IsNullOrEmpty(stamp)) return false;
+            string cap=Caption();
+            if(Fingerprint(ProcessName,cap)==stamp) return true;
+            string norm=NormalizeTitle(cap);
+            return norm!=cap.Trim() && Fingerprint(ProcessName,norm)==stamp;
+        }
         public string Caption()
         {
             var text=new StringBuilder(4096);

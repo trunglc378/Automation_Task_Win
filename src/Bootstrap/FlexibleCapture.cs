@@ -25,6 +25,8 @@ namespace Automation.Bootstrap
         {
             int mode=Get<ComboBox>("CaptureScope").SelectedIndex;
             Get<TextBox>("RecordTarget").IsEnabled=mode!=0 && !workflowRecorder.IsRecording;
+            var autoBox=Get<CheckBox>("AutoApproveWindows");
+            if(autoBox!=null) autoBox.IsEnabled=mode==0 && !workflowRecorder.IsRecording;
             Get<TextBlock>("RecordStatus").Text=mode==0 ?
                 "Chuyển sang cửa sổ cần ghi và chọn Cho phép trước khi thao tác. Không quay video." :
                 mode==1 ? "Nhập một tên cửa sổ, ví dụ Chrome." : "Nhập các cửa sổ cách nhau bằng dấu chấm phẩy, ví dụ Word; Chrome; Excel.";
@@ -61,6 +63,8 @@ namespace Automation.Bootstrap
         void BeginCapture(string target,int mode)
         {
             Get<ComboBox>("CaptureScope").IsEnabled=false;
+            var autoBox=Get<CheckBox>("AutoApproveWindows");
+            if(autoBox!=null) autoBox.IsEnabled=false;
             globalHook.CaptureLinks=Get<CheckBox>("CaptureLinks").IsChecked==true;
             Get<CheckBox>("CaptureLinks").IsEnabled=false;
             if(mode==0)
@@ -93,6 +97,19 @@ namespace Automation.Bootstrap
             EndBadge();
             Get<ComboBox>("CaptureScope").IsEnabled=true;
             Get<TextBox>("RecordTarget").IsEnabled=Get<ComboBox>("CaptureScope").SelectedIndex!=0;
+            var autoBox=Get<CheckBox>("AutoApproveWindows");
+            if(autoBox!=null) autoBox.IsEnabled=Get<ComboBox>("CaptureScope").SelectedIndex==0;
+        }
+
+        bool ApproveSessionWindow(MacroWindow win)
+        {
+            if(win==null || !workflowRecorder.IsRecording || sessionWindows==null || !win.Alive()) return false;
+            if(sessionWindows.Values.Any(w=>w.Handle==win.Handle && w.Alive())) return true;
+            win.Name="@"+win.ProcessName+"#"+(sessionWindows.Count+1);
+            workflowRecorder.ApproveWindow(win.Name);
+            sessionWindows.Add(win.Name,win);
+            lastRecordedAt=0;
+            return true;
         }
 
         void CheckWindow(object sender,EventArgs args)
@@ -105,11 +122,20 @@ namespace Automation.Bootstrap
                 permission.Close();
             }
             bool ok=sessionWindows.Values.Any(w=>w.Handle==h && w.Alive());
-            badge.SetApproved(ok);
+            if(badge!=null) badge.SetApproved(ok);
             if(ok || h==IntPtr.Zero || declined.Contains(h)) { observed=IntPtr.Zero; return; }
-            if(observed!=h) { observed=h; return; }
             var win=MacroWindow.ForegroundCandidate();
             if(win==null || win.Handle!=h) return;
+            var autoBox=Get<CheckBox>("AutoApproveWindows");
+            bool autoApprove=(autoBox!=null && autoBox.IsChecked==true)
+                || sessionWindows.Values.Any(w=>w.Pid==win.Pid && w.Alive());
+            if(autoApprove && ApproveSessionWindow(win))
+            {
+                if(badge!=null) badge.SetApproved(true);
+                Get<TextBlock>("RecordStatus").Text="Đang ghi cửa sổ: "+win.ProcessName+" (tự động cho phép · bỏ qua ô mật khẩu/nhạy cảm · Ctrl+Shift+F12 dừng).";
+                return;
+            }
+            observed=h;
             pending=win;
             var box=new StackPanel { Margin=new Thickness(14) };
             box.Children.Add(new TextBlock { Text="Cho phép ghi cửa sổ "+win.ProcessName+"?",FontWeight=FontWeights.Bold, TextWrapping=TextWrapping.Wrap });
@@ -124,19 +150,11 @@ namespace Automation.Bootstrap
             permission=dialog;
             bool accepted=false;
             dialog.Closed+=delegate {
-                if(!accepted && pending!=null && (win.Focused() || dialog.IsActive)) declined.Add(win.Handle);
                 permission=null; pending=null;
             };
             no.Click+=delegate { declined.Add(win.Handle); dialog.Close(); };
             yes.Click+=delegate {
-                if(workflowRecorder.IsRecording && sessionWindows!=null && win.Alive())
-                {
-                    win.Name="@"+win.ProcessName+"#"+(sessionWindows.Count+1);
-                    workflowRecorder.ApproveWindow(win.Name);
-                    sessionWindows.Add(win.Name,win);
-                    accepted=true;
-                    lastRecordedAt=0;
-                }
+                accepted=ApproveSessionWindow(win);
                 dialog.Close();
                 if(accepted) inputAdapter.SetForegroundWindow(win.Handle);
             };

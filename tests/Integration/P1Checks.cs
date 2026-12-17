@@ -129,6 +129,18 @@ static class P1Checks
         check(okNormal && !okPass && !okOtherWin && def.Steps.Count == 1 && def.Steps[0].ValueTemplate == "Nguyễn Văn A",
             "P1 WorkflowRecorder captures target window and blocks passwords");
 
+        // SCR-02 fixes: word-boundary sensitive keyword & smart title normalization
+        check(!WindowsGlobalInputHook.IsSensitiveContext(IntPtr.Zero, "Shopping Cart - Google Chrome")
+            && !WindowsGlobalInputHook.IsSensitiveContext(IntPtr.Zero, "Snipping Tool")
+            && WindowsGlobalInputHook.IsSensitiveContext(IntPtr.Zero, "Enter PIN Code")
+            && WindowsGlobalInputHook.IsSensitiveContext(IntPtr.Zero, "Xác thực OTP"),
+            "SCR-02 sensitive keyword uses word boundary for short tokens");
+        check(MacroWindow.NormalizeTitle("*Untitled - Notepad") == "Untitled - Notepad"
+            && MacroWindow.NormalizeTitle("(3) Inbox - Gmail - Google Chrome") == "Inbox - Gmail - Google Chrome"
+            && MacroWindow.NormalizeTitle("BaoCao.docx - Saved") == "BaoCao.docx"
+            && MacroWindow.NormalizeTitle("BaoCao.docx - Đã lưu") == "BaoCao.docx",
+            "SCR-02 MacroWindow.NormalizeTitle strips unsaved marker, badge count and saved suffix");
+
         // P1-04: TabularDataAdapter CSV UTF-8 (M05, FR-08)
         var tabular = new TabularDataAdapter();
         string csvPath = Path.Combine(dir, "sample.csv");

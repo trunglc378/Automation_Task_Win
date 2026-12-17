@@ -360,8 +360,10 @@ namespace Automation.Bootstrap
                 Get<WrapPanel>("StepTools").IsEnabled=Btn("ReplayWorkflowButton").IsEnabled=true;
                 UpdateStepButtons();
                 Btn("RecordToggle").Content = "Bắt đầu ghi";
-                Get<TextBlock>("RecordStatus").Text =
-                    "Đã dừng khẩn cấp (Ctrl+Shift+F12): đã dừng ghi, nhả quyền điều khiển máy tính và giải phóng phím giữ.";
+                string hookErr = globalHook.LastHookError;
+                Get<TextBlock>("RecordStatus").Text = String.IsNullOrWhiteSpace(hookErr)
+                    ? "Đã dừng khẩn cấp (Ctrl+Shift+F12): đã dừng ghi, nhả quyền điều khiển máy tính và giải phóng phím giữ."
+                    : "Đã dừng ghi do lỗi hook: " + hookErr;
             }));
         }
 

@@ -37,10 +37,16 @@ namespace Automation.Bootstrap
             return tries<attempts && elapsed>=(tries<=1 ? Math.Min(AttemptAt(tries+1,attempts,timeout),tries*900) : AttemptAt(tries+1,attempts,timeout));
         }
 
-        enum Decision { Stop, Resume, Retry, Skip, UseTab, Desktop }
+        enum Decision { Stop, Resume, Retry, Skip, UseTab, Desktop, PickWindow }
         string confirmedTabStamp;
+        MacroWindow pickedWindow;
 
-        async Task<Decision> PauseReplay(string progress,string reason,bool sent,CancellationToken token,MacroWindow alternate,bool desktop,bool copyFailed)
+        Task<Decision> PauseReplay(string progress,string reason,bool sent,CancellationToken token,MacroWindow alternate,bool desktop,bool copyFailed)
+        {
+            return PauseReplayWithChoices(progress,reason,sent,token,alternate,desktop,copyFailed,null);
+        }
+
+        async Task<Decision> PauseReplayWithChoices(string progress,string reason,bool sent,CancellationToken token,MacroWindow alternate,bool desktop,bool copyFailed,IReadOnlyList<MacroWindow> choices)
         {
             token.ThrowIfCancellationRequested();
             var result=new TaskCompletionSource<Decision>();
@@ -51,7 +57,6 @@ namespace Automation.Bootstrap
             panel.ScrollToTop();
             view.Activate();
             var confirmation=new TextBlock { TextWrapping=TextWrapping.Wrap };
-            string pendingTitle=null;
             body.Children.Add(new TextBlock { Text=progress,FontWeight=FontWeights.SemiBold,FontSize=17 });
             body.Children.Add(new TextBlock { Text=reason,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,10) });
             body.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Text=copyFailed ? "Thử lại sẽ gửi Ctrl+C. Bỏ qua bước này sẽ chặn Ctrl+V cho đến lần sao chép thành công tiếp theo." : sent ?
@@ -59,6 +64,24 @@ namespace Automation.Bootstrap
                 "Mở đúng cửa sổ và tab, rồi bấm Tiếp tục để kiểm tra lại. Thử lại sẽ chờ lại theo thời gian của bước." });
             if(desktop) body.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,
                 Text="Hiện Desktop sẽ thu nhỏ các cửa sổ đang mở rồi thử tiếp bước này. Các cửa sổ khác sẽ ở trạng thái thu nhỏ cho đến khi bạn mở lại." });
+            if(choices!=null && choices.Count>1)
+            {
+                body.Children.Add(new TextBlock { Text="Chọn một cửa sổ đang mở để tiếp tục:",FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,8,0,4) });
+                var picker=new WrapPanel { Margin=new Thickness(0,0,0,6) };
+                foreach(MacroWindow cw in choices)
+                {
+                    MacroWindow candidate=cw;
+                    string cap=candidate.Caption();
+                    if(cap.Length>48) cap=cap.Substring(0,45)+"…";
+                    var cb=new Button { Content=candidate.ProcessName+" · "+cap,Padding=new Thickness(10,5,10,5),Margin=new Thickness(0,0,6,6) };
+                    cb.Click+=delegate {
+                        pickedWindow=candidate;
+                        result.TrySetResult(Decision.PickWindow);
+                    };
+                    picker.Children.Add(cb);
+                }
+                body.Children.Add(picker);
+            }
             var buttons=new WrapPanel { Margin=new Thickness(0,16,0,0) };
             body.Children.Add(confirmation);
             body.Children.Add(buttons);
@@ -69,12 +92,6 @@ namespace Automation.Bootstrap
                     {
                         string title=alternate.Caption();
                         if(!alternate.Alive() || String.IsNullOrWhiteSpace(title)) return;
-                        if(title!=pendingTitle)
-                        {
-                            pendingTitle=title;
-                            confirmation.Text="Bấm lại để dùng tab này cho các bước cùng đích liên tiếp · "+title;
-                            return;
-                        }
                         confirmedTabStamp=MacroWindow.Fingerprint(alternate.ProcessName,title);
                     }
                     result.TrySetResult(choice);
@@ -83,7 +100,7 @@ namespace Automation.Bootstrap
             };
             if(desktop) add("Hiện Desktop",Decision.Desktop);
             if(!sent) add("Tiếp tục",Decision.Resume);
-            if(alternate!=null) add("Dùng tab hiện tại",Decision.UseTab);
+            if(alternate!=null) add(alternate.IsChrome ? "Dùng tab hiện tại" : "Dùng cửa sổ hiện tại",Decision.UseTab);
             add("Thử lại",Decision.Retry);
             add("Bỏ qua bước",Decision.Skip);
             add("Dừng",Decision.Stop);
@@ -121,14 +138,14 @@ namespace Automation.Bootstrap
                 var requested=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) { {target.Name,stamp} };
                 var reopened=MacroWindow.Resolve(requested.Keys,requested)[target.Name];
                 if(!String.Equals(reopened.ProcessName,target.ProcessName,StringComparison.OrdinalIgnoreCase)
-                    || reopened.CurrentStamp()!=stamp)
+                    || !reopened.MatchesStamp(stamp))
                     throw new InvalidOperationException("Cửa sổ mở lại chưa khớp ứng dụng và tiêu đề đã ghi.");
                 target=reopened;
             }
-            bool changedPage=target.CurrentStamp()!=stamp;
+            bool changedPage=!target.MatchesStamp(stamp);
             if(target.IsChrome && changedPage && (attempts>0 || manual))
             {
-                var matches=known.Where(w=>w.IsChrome && w.Pid==target.Pid && w.Alive() && w.CurrentStamp()==stamp).ToArray();
+                var matches=known.Where(w=>w.IsChrome && w.Pid==target.Pid && w.Alive() && w.MatchesStamp(stamp)).ToArray();
                 if(matches.Length==1) { target=matches[0]; initial=true; }
             }
             using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(token))
@@ -143,7 +160,7 @@ namespace Automation.Bootstrap
                     var sibling=attempts>0 || manual ? target.ActiveSibling(stamp) : null;
                     if(sibling!=null) { target=sibling; stableSince=-1; changedPage=true; }
                     bool focused=target.Focused();
-                    bool matches=target.CurrentStamp()==stamp;
+                    bool matches=target.MatchesStamp(stamp);
                     if(focused && matches)
                     {
                         if(stableSince<0) stableSince=timer.ElapsedMilliseconds;

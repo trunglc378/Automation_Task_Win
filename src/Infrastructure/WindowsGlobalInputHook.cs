@@ -183,6 +183,7 @@ namespace Automation.Infrastructure
         public event Action<CapturedInputEvent> InputCaptured;
         public event Action EmergencyStopRequested;
         public event Action LastCapturedKeyRevoked;
+        public string LastHookError { get; private set; }
 
         public bool IsRunning
         {
@@ -207,6 +208,7 @@ namespace Automation.Infrastructure
                 if (isRunning)
                     return;
 
+                LastHookError = null;
                 IntPtr hMod = GetModuleHandle(null);
                 mouseHookId = SetWindowsHookEx(WH_MOUSE_LL, mouseProc, hMod, 0);
                 keyboardHookId = SetWindowsHookEx(WH_KEYBOARD_LL, keyboardProc, hMod, 0);
@@ -383,7 +385,7 @@ namespace Automation.Infrastructure
                         }
                     }
                 }
-                catch(Exception) { RaiseEmergencyStop(); }
+                catch(Exception ex) { LastHookError = ex.Message; RaiseEmergencyStop(); }
                 finally { if(up) pressed=null; }
             }
             return CallNextHookEx(mouseHookId,nCode,wParam,lParam);
@@ -555,8 +557,17 @@ namespace Automation.Infrastructure
 
             for (int i = 0; i < SensitiveKeywords.Length; i++)
             {
-                if (text.IndexOf(SensitiveKeywords[i], StringComparison.OrdinalIgnoreCase) >= 0)
+                string kw = SensitiveKeywords[i];
+                if (kw.Length <= 3)
+                {
+                    if (System.Text.RegularExpressions.Regex.IsMatch(text, @"\b" + System.Text.RegularExpressions.Regex.Escape(kw) + @"\b",
+                        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                        return true;
+                }
+                else if (text.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
                     return true;
+                }
             }
             return false;
         }
