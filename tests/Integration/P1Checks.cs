@@ -141,6 +141,35 @@ static class P1Checks
             && MacroWindow.NormalizeTitle("BaoCao.docx - Đã lưu") == "BaoCao.docx",
             "SCR-02 MacroWindow.NormalizeTitle strips unsaved marker, badge count and saved suffix");
 
+        // SCR-01/04/05 batch workflow planner & durable crash recovery store
+        var tplWf = new WorkflowMetadata
+        {
+            Id = "wf-batch",
+            Name = "Nhập cán bộ",
+            Steps = new List<Step>
+            {
+                new Step { Key = "s1", ValueTemplate = "Mau", Target = new TargetSpec { Application = "Notepad", Selector = "SATW2:0:x:Text" } },
+                new Step { Key = "s2", ValueTemplate = "Xin chào {{HoTen}} - {{Phong}}", Target = new TargetSpec { Application = "Notepad", Selector = "SATW2:0:x:Text" } }
+            }
+        };
+        var rowData = new Dictionary<string, string> { { "MaSo", "001" }, { "HoTen", "Nguyễn Văn A" }, { "Phong", "Tổ chức" } };
+        var boundWf = BatchWorkflowPlanner.BindWorkflowForRow(tplWf, rowData, new Dictionary<int, string> { { 0, "MaSo" } });
+        check(boundWf.Steps[0].ValueTemplate == "001" && boundWf.Steps[1].ValueTemplate == "Xin chào Nguyễn Văn A - Tổ chức",
+            "SCR-01/04/05 BatchWorkflowPlanner binds explicit column map and {{placeholder}}");
+
+        var bsStore = new BatchSessionStore(Path.Combine(dir, "batch-store"));
+        var sess = new BatchSessionState { SessionId = "s1", WorkflowId = "wf-batch", WorkflowName = "Nhập cán bộ", DataFilePath = "d.csv", Status = BatchSessionStatus.Running };
+        sess.Rows.Add(new BatchRowRecord { Index = 0, Preview = "Dòng 1", Status = BatchRowStatus.Confirmed });
+        sess.Rows.Add(new BatchRowRecord { Index = 1, Preview = "Dòng 2", Status = BatchRowStatus.InFlight });
+        sess.Rows.Add(new BatchRowRecord { Index = 2, Preview = "Dòng 3", Status = BatchRowStatus.Pending });
+        bsStore.Save(sess);
+        var recovered = bsStore.LoadForRecovery();
+        check(recovered != null && recovered.Status == BatchSessionStatus.Review && recovered.Rows[1].Status == BatchRowStatus.Unknown,
+            "SCR-05 BatchSessionStore transitions InFlight to Unknown on reload");
+        BatchWorkflowPlanner.ReconcileUnknownRow(recovered, 1, false);
+        check(recovered.Rows[1].Status == BatchRowStatus.Pending && recovered.Status == BatchSessionStatus.Paused,
+            "SCR-05 BatchWorkflowPlanner reconciles Unknown row back to Pending/Paused");
+
         // P1-04: TabularDataAdapter CSV UTF-8 (M05, FR-08)
         var tabular = new TabularDataAdapter();
         string csvPath = Path.Combine(dir, "sample.csv");

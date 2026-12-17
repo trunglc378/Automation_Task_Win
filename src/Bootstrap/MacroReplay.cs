@@ -223,6 +223,21 @@ namespace Automation.Bootstrap
             }
         }
 
+        string lastReplayFailure;
+        int? replayRepeatOverride;
+
+        async Task<string> PlayMacroOnceAsync(WorkflowMetadata workflow,int start)
+        {
+            lastReplayFailure=null;
+            replayRepeatOverride=1;
+            try
+            {
+                await PlayMacroAsync(workflow,start);
+                return lastReplayFailure;
+            }
+            finally { replayRepeatOverride=null; }
+        }
+
         async Task PlayMacroAsync(WorkflowMetadata workflow,int start)
         {
             var status=Get<TextBlock>("RecordStatus");
@@ -238,7 +253,7 @@ namespace Automation.Bootstrap
             var ct=replayStop.Token;
             try
             {
-                int count=ParseRepeat(Get<TextBox>("RepeatCount").Text.Trim());
+                int count=replayRepeatOverride.HasValue ? replayRepeatOverride.Value : ParseRepeat(Get<TextBox>("RepeatCount").Text.Trim());
                 var indices=ReplayIndices(workflow,start);
                 var steps=indices.Select(i=>workflow.Steps[i]).ToArray();
                 var parsed=steps.Select(ParseMacroStep).ToArray();
@@ -498,8 +513,8 @@ namespace Automation.Bootstrap
                 }
                 status.Text=String.Format("Đã kết thúc {0} lượt · Đã phát {1} bước · Bỏ qua {2} bước.",count,count*steps.Length-skipped,skipped);
             }
-            catch(OperationCanceledException) { status.Text=StopMessage(progress,pauseReason); }
-            catch(Exception ex) { status.Text="Đã dừng. "+progress+" · "+ex.Message; }
+            catch(OperationCanceledException) { lastReplayFailure=StopMessage(progress,pauseReason); status.Text=lastReplayFailure; }
+            catch(Exception ex) { lastReplayFailure="Đã dừng. "+progress+" · "+ex.Message; status.Text=lastReplayFailure; }
             finally
             {
                 if(registered) UnregisterHotKey(source.Handle,StopId);

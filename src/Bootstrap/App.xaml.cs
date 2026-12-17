@@ -126,6 +126,7 @@ namespace Automation.Bootstrap
                 view = (Window)XamlReader.Load(stream);
 
             BindBatchTab();
+            BindBatchWorkflowTab();
             BindWorkflowAndRecordTab();
             BindOnlinePolicyTab();
             BindDocumentTab();
@@ -1344,6 +1345,8 @@ namespace Automation.Bootstrap
                     return;
                 }
                 Directory.CreateDirectory(output);
+                Button openOut = Btn("OpenTxtOutputBtn");
+                if (openOut != null) openOut.IsEnabled = true;
                 seq = -1;
                 var adapter = new TextBatchAdapter(files, output, Get<TextBox>("Query").Text);
                 coordinator = new ExecutionCoordinator(OpenStore(output), adapter, new TargetGuard(adapter));

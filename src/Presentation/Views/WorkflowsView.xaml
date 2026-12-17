@@ -7,30 +7,78 @@
  </Window.Resources>
  <TabControl x:Name="MainTabs" Margin="16" Background="White" BorderBrush="#CAD6DF">
   <TabItem Header="SCR-01/04/05 · Thực thi &amp; Phục hồi">
-   <DockPanel Margin="18">
-    <StackPanel DockPanel.Dock="Top">
-     <TextBlock Foreground="#006D67" FontWeight="Bold" Text="NGOẠI TUYẾN    /    XỬ LÝ THEO LÔ"/>
-     <TextBlock Margin="0,6" FontWeight="SemiBold" FontSize="24" Text="Kiểm tra văn bản"/>
-     <TextBlock Text="Đọc tệp TXT (UTF-8), tìm cụm từ và lưu kết quả riêng cho từng tệp. Tệp gốc được giữ nguyên." TextWrapping="Wrap"/>
-     <WrapPanel Margin="0,16,0,12">
-      <Button Name="Choose" Content="Chọn tệp TXT…"/><Button Name="Save" Content="Lưu cấu hình…"/><Button Name="Open" Content="Mở cấu hình…"/>
-     </WrapPanel>
-     <TextBlock Text="Cụm từ cần tìm (bỏ trống để kiểm tra văn bản có nội dung)" Margin="0,0,0,4"/>
-     <TextBox Name="Query" MaxLength="256"/>
-     <TextBlock Name="Summary" Margin="0,16,0,6" FontWeight="SemiBold" Text="Chưa chọn tệp"/>
-    </StackPanel>
-    <StackPanel DockPanel.Dock="Bottom">
-     <ProgressBar Name="Progress" Height="5" Margin="0,12" Foreground="#00857D"/>
-     <WrapPanel>
-      <Button Name="Start" Content="Chạy và lưu…" Background="#006D67" Foreground="White"/>
-      <Button Name="Pause" Content="Tạm dừng" IsEnabled="False"/>
-      <Button Name="Resume" Content="Tiếp tục" IsEnabled="False"/>
-      <Button Name="Stop" Content="Dừng" Foreground="#AB3030" IsEnabled="False"/>
-     </WrapPanel>
-     <TextBlock Name="Status" TextWrapping="Wrap" Margin="0,12,0,0" Text="Chọn tệp để bắt đầu. Kết quả chỉ được ghi vào thư mục mới."/>
-    </StackPanel>
-    <ListBox Name="Items" BorderBrush="#CAD6DF" Padding="8" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
-   </DockPanel>
+   <TabControl x:Name="BatchModeTabs" Margin="10" Background="White" BorderBrush="#CAD6DF">
+    <TabItem Header="Chạy quy trình theo Excel/CSV">
+     <DockPanel Margin="14">
+      <StackPanel DockPanel.Dock="Top">
+       <TextBlock Foreground="#006D67" FontWeight="Bold" Text="NGOẠI TUYẾN    /    CHẠY LÔ &amp; PHỤC HỒI"/>
+       <TextBlock Margin="0,4" FontWeight="SemiBold" FontSize="22" Text="Chạy quy trình theo bảng dữ liệu"/>
+       <TextBlock Text="Chọn quy trình đã ghi ở Tab 2 và tệp Excel (.xlsx), CSV hoặc JSON. Tiến độ từng dòng được lưu tự động để phục hồi khi mất điện hoặc tắt app." TextWrapping="Wrap"/>
+       <Border x:Name="BatchRecoveryBanner" Visibility="Collapsed" Background="#FFF4DA" BorderBrush="#E2B963" BorderThickness="1" Padding="10" Margin="0,10,0,6">
+        <StackPanel>
+         <TextBlock x:Name="BatchRecoveryText" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+         <WrapPanel>
+          <Button x:Name="BatchMarkConfirmedBtn" Content="Đã nhập rồi (bỏ qua)" Background="#006D67" Foreground="White" Padding="10,5"/>
+          <Button x:Name="BatchMarkRetryBtn" Content="Chưa nhập (chạy lại)" Padding="10,5"/>
+          <Button x:Name="BatchResumeSavedBtn" Content="Chạy tiếp phần còn lại" Background="#17304A" Foreground="White" Padding="10,5"/>
+          <Button x:Name="BatchDismissRecoveryBtn" Content="Bỏ qua phiên cũ" Foreground="#AB3030" Padding="10,5"/>
+         </WrapPanel>
+        </StackPanel>
+       </Border>
+       <WrapPanel Margin="0,10,0,8">
+        <TextBlock Text="Quy trình:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="SemiBold"/>
+        <ComboBox x:Name="BatchWorkflowBox" Width="280" Padding="6,4" Margin="0,0,8,0"/>
+        <Button x:Name="BatchRefreshBtn" Content="Làm mới" Padding="10,5"/>
+        <Button x:Name="BatchChooseDataBtn" Content="Chọn Excel / CSV / JSON…" Background="#006D67" Foreground="White" Padding="12,5"/>
+        <TextBlock x:Name="BatchDataLabel" VerticalAlignment="Center" Margin="6,0,0,0" Text="Chưa chọn tệp dữ liệu"/>
+       </WrapPanel>
+       <TextBlock Text="Ghép cột nhanh vào bước gõ chữ (hoặc dùng {{TenCot}} trong SCR-02):" FontWeight="SemiBold" FontSize="12.5" Margin="0,2,0,4"/>
+       <Border BorderBrush="#CAD6DF" BorderThickness="1" Padding="8" Background="#F7FAFC" Margin="0,0,0,8">
+        <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+         <StackPanel x:Name="BatchMappingPanel"/>
+        </ScrollViewer>
+       </Border>
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Bottom">
+       <ProgressBar x:Name="BatchProgress" Height="6" Margin="0,10" Foreground="#00857D"/>
+       <WrapPanel>
+        <Button x:Name="BatchStartBtn" Content="Bắt đầu chạy lô" Background="#006D67" Foreground="White"/>
+        <Button x:Name="BatchPauseBtn" Content="Tạm dừng" IsEnabled="False"/>
+        <Button x:Name="BatchStopBtn" Content="Dừng khẩn" Foreground="#AB3030" IsEnabled="False"/>
+       </WrapPanel>
+       <TextBlock x:Name="BatchStatus" TextWrapping="Wrap" Margin="0,8,0,0" Text="Chọn quy trình và tệp dữ liệu để bắt đầu."/>
+      </StackPanel>
+      <ListBox x:Name="BatchRowsList" BorderBrush="#CAD6DF" Padding="6" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+     </DockPanel>
+    </TabItem>
+    <TabItem Header="Kiểm tra văn bản TXT">
+     <DockPanel Margin="14">
+      <StackPanel DockPanel.Dock="Top">
+       <TextBlock Foreground="#006D67" FontWeight="Bold" Text="NGOẠI TUYẾN    /    XỬ LÝ THEO LÔ"/>
+       <TextBlock Margin="0,6" FontWeight="SemiBold" FontSize="22" Text="Kiểm tra văn bản"/>
+       <TextBlock Text="Đọc tệp TXT (UTF-8), tìm cụm từ và lưu kết quả riêng cho từng tệp. Tệp gốc được giữ nguyên." TextWrapping="Wrap"/>
+       <WrapPanel Margin="0,12,0,10">
+        <Button Name="Choose" Content="Chọn tệp TXT…"/><Button Name="Save" Content="Lưu cấu hình…"/><Button Name="Open" Content="Mở cấu hình…"/>
+       </WrapPanel>
+       <TextBlock Text="Cụm từ cần tìm (bỏ trống để kiểm tra văn bản có nội dung)" Margin="0,0,0,4"/>
+       <TextBox Name="Query" MaxLength="256"/>
+       <TextBlock Name="Summary" Margin="0,12,0,6" FontWeight="SemiBold" Text="Chưa chọn tệp"/>
+      </StackPanel>
+      <StackPanel DockPanel.Dock="Bottom">
+       <ProgressBar Name="Progress" Height="5" Margin="0,10" Foreground="#00857D"/>
+       <WrapPanel>
+        <Button Name="Start" Content="Chạy và lưu…" Background="#006D67" Foreground="White"/>
+        <Button Name="Pause" Content="Tạm dừng" IsEnabled="False"/>
+        <Button Name="Resume" Content="Tiếp tục" IsEnabled="False"/>
+        <Button Name="Stop" Content="Dừng" Foreground="#AB3030" IsEnabled="False"/>
+        <Button x:Name="OpenTxtOutputBtn" Content="Mở thư mục kết quả" IsEnabled="False"/>
+       </WrapPanel>
+       <TextBlock Name="Status" TextWrapping="Wrap" Margin="0,10,0,0" Text="Chọn tệp để bắt đầu. Kết quả chỉ được ghi vào thư mục mới."/>
+      </StackPanel>
+      <ListBox Name="Items" BorderBrush="#CAD6DF" Padding="8" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+     </DockPanel>
+    </TabItem>
+   </TabControl>
   </TabItem>
 
   <TabItem Header="SCR-02 · Quy trình &amp; Ghi">
